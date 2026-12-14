@@ -12,7 +12,7 @@ const {
   Routes,
   SlashCommandBuilder
 } = require("discord.js");
-const { createLink, syncDiscordRoles, startWebServer } = require("./roblox");
+const { createLink, getLinkedAccount, startWebServer } = require("./roblox");
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
@@ -38,10 +38,8 @@ client.on("interactionCreate", async (interaction) => {
         .setColor(0xC9A227)
         .setTitle("🛡️ Sentinela do Axel")
         .setDescription(
-          "Bem-vindo ao posto de verificação do **EB do Axel**.\n\n" +
-          "Use os botões abaixo para vincular sua conta Roblox ou atualizar seus cargos no Discord.\n\n" +
-          "• **Verificar:** vincula sua conta Roblox com segurança.\n" +
-          "• **Atualizar cargos:** consulta sua patente e sincroniza seus cargos."
+          "Bem-vindo ao posto de verificação do **EB do Axel**.\\n\\n" +
+          "Clique no botão abaixo para vincular sua conta Roblox. Seus cargos serão sincronizados automaticamente após a verificação."
         )
         .setFooter({ text: "Disciplina • Respeito • União" });
 
@@ -50,12 +48,7 @@ client.on("interactionCreate", async (interaction) => {
           .setCustomId("sentinela:verificar")
           .setLabel("Verificar")
           .setEmoji("🛡️")
-          .setStyle(ButtonStyle.Success),
-        new ButtonBuilder()
-          .setCustomId("sentinela:atualizar")
-          .setLabel("Atualizar cargos")
-          .setEmoji("🔄")
-          .setStyle(ButtonStyle.Primary)
+          .setStyle(ButtonStyle.Success)
       );
 
       return interaction.reply({ embeds: [embed], components: [row] });
@@ -68,19 +61,27 @@ client.on("interactionCreate", async (interaction) => {
         "ROBLOX_CLIENT_ID",
         "ROBLOX_CLIENT_SECRET",
         "ROBLOX_REDIRECT_URI",
-        "DATABASE_URL"
+        "DATABASE_URL",
+        "ROBLOX_ROLE_MAP",
+        "DISCORD_GUILD_ID"
       ];
       const missing = required.filter((key) => !process.env[key]);
       if (missing.length) {
         return interaction.reply({
-          content: "⚙️ A verificação ainda não foi ativada pelo administrador do bot. Falta configurar: " + missing.join(", "),
+          content: "⚙️ A verificação ainda não está totalmente configurada. Falta: " + missing.join(", "),
           ephemeral: true
         });
       }
 
+      await interaction.deferReply({ ephemeral: true });
+      const linkedUsername = await getLinkedAccount(interaction.user.id);
       const url = await createLink(interaction.user.id);
-      return interaction.reply({
-        content: "🛡️ **Vincule sua conta Roblox pelo botão abaixo.** O Sentinela nunca pede sua senha.",
+      const description = linkedUsername
+        ? `Abra o link e entre com a sua conta do Roblox. Os cargos e o apelido chegam **na hora**. Você já verificou como **${linkedUsername}**. Deseja trocar de conta? É só fazer de novo; a antiga sai sozinha.\\n-# Este link é só seu, vale 15 minutos e funciona uma vez. Não mande para ninguém.`
+        : "Abra o link e entre com a sua conta do Roblox. Os cargos chegam **na hora**.\\n-# Este link é só seu, vale 15 minutos e funciona uma vez. Não mande para ninguém.";
+
+      return interaction.editReply({
+        content: `# Sua verificação\\n\\n${description}`,
         components: [
           new ActionRowBuilder().addComponents(
             new ButtonBuilder()
@@ -88,16 +89,7 @@ client.on("interactionCreate", async (interaction) => {
               .setStyle(ButtonStyle.Link)
               .setURL(url)
           )
-        ],
-        ephemeral: true
-      });
-    }
-
-    if (interaction.customId === "sentinela:atualizar") {
-      await interaction.deferReply({ ephemeral: true });
-      const result = await syncDiscordRoles(interaction.user.id, interaction.guild);
-      return interaction.editReply({
-        content: result.ok ? "✅ " + result.message : "ℹ️ " + result.message
+        ]
       });
     }
   } catch (error) {
@@ -138,7 +130,7 @@ async function start() {
   );
   console.log("Comando /painel registrado automaticamente.");
 
-  startWebServer();
+  startWebServer(client);
   await client.login(DISCORD_TOKEN);
 }
 
