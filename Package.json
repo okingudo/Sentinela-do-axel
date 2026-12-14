@@ -1,11 +1,11 @@
-
 {
   "name": "sentinela-do-axel",
   "version": "1.0.0",
   "description": "Bot de verificacao do EB do Axel",
-  "main": "src/index.js",
+  "main": "Src/Index.js",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node Src/Index.js",
+    "register": "node Src/registerCommands.js"
   },
   "dependencies": {
     "discord.js": "^14.25.1",
