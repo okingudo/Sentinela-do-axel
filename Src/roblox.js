@@ -207,18 +207,7 @@ function startWebServer(client) {
         return res.status(200).send(`<h2>Conta Roblox vinculada!</h2><p>${sync.message}</p><p>Avise a administração para corrigir a sincronização dos cargos.</p>`);
       }
 
-      let nicknameUpdated = true;
-      try {
-        await sync.member.setNickname(username, "Sincronização da conta Roblox");
-      } catch (nicknameError) {
-        nicknameUpdated = false;
-        console.error("Não foi possível atualizar o apelido:", nicknameError);
-      }
-
-      const nicknameMessage = nicknameUpdated
-        ? "Os cargos e o apelido do Discord foram atualizados."
-        : "Os cargos foram atualizados, mas não foi possível alterar seu apelido. Verifique a permissão Gerenciar apelidos e a hierarquia do bot.";
-      res.send(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sentinela do Axel</title><body style="font-family:Arial,sans-serif;background:#111;color:#eee;padding:32px"><h2>Verificação concluída!</h2><p>Conta Roblox: <strong>${username.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}</strong></p><p>${nicknameMessage}</p><p>Você já pode voltar ao Discord.</p></body></html>`);
+      res.send(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sentinela do Axel</title><body style="font-family:Arial,sans-serif;background:#111;color:#eee;padding:32px"><h2>Verificação concluída!</h2><p>Conta Roblox: <strong>${username.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}</strong></p><p>Os cargos foram atualizados.</p><p>Você já pode voltar ao Discord.</p></body></html>`);
     } catch (err) {
       console.error("Erro no callback Roblox:", err);
       res.status(500).send("Não foi possível concluir a verificação. Volte ao Discord e gere um novo link.");
