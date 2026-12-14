@@ -58,7 +58,7 @@ client.on("interactionCreate", async (interaction) => {
           .setLabel("Como se verificar")
           .setEmoji("📹")
           .setStyle(ButtonStyle.Link)
-          .setURL(`https://discord.com/channels/${DISCORD_GUILD_ID}/1568747734717169785`)
+          .setURL(`https://discord.com/channels/${process.env.DISCORD_GUILD_ID}/1568747734717169785`)
       );
 
       return interaction.reply({ embeds: [embed], components: [row] });
