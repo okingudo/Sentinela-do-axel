@@ -61,6 +61,7 @@ async function createLink(discordUserId) {
     redirect_uri: process.env.ROBLOX_REDIRECT_URI,
     scope: "openid profile",
     response_type: "code",
+    prompt: "login",
     state,
     code_challenge: challenge,
     code_challenge_method: "S256"
