@@ -12,7 +12,7 @@ const {
   Routes,
   SlashCommandBuilder
 } = require("discord.js");
-const { createLink, getLinkedAccount, startWebServer } = require("./roblox");
+const { createLink, getLinkedAccount, syncDiscordRoles, startWebServer } = require("./roblox");
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
@@ -48,13 +48,38 @@ client.on("interactionCreate", async (interaction) => {
           .setCustomId("sentinela:verificar")
           .setLabel("Verificar")
           .setEmoji("🛡️")
-          .setStyle(ButtonStyle.Success)
+          .setStyle(ButtonStyle.Success),
+        new ButtonBuilder()
+          .setCustomId("sentinela:atualizar")
+          .setLabel("Atualizar patente")
+          .setEmoji("🔄")
+          .setStyle(ButtonStyle.Primary)
       );
 
       return interaction.reply({ embeds: [embed], components: [row] });
     }
 
     if (!interaction.isButton()) return;
+
+    if (interaction.customId === "sentinela:atualizar") {
+      await interaction.deferReply({ ephemeral: true });
+
+      const linkedUsername = await getLinkedAccount(interaction.user.id);
+      if (!linkedUsername) {
+        return interaction.editReply("❌ Você ainda não verificou sua conta Roblox. Clique em **Verificar** primeiro.");
+      }
+
+      const guild = await client.guilds.fetch(process.env.DISCORD_GUILD_ID);
+      const sync = await syncDiscordRoles(interaction.user.id, guild);
+
+      if (!sync.ok) {
+        return interaction.editReply("❌ " + sync.message);
+      }
+
+      return interaction.editReply(
+        `✅ Patente atualizada! Sua conta **${sync.username}** está na patente **${sync.rankName}** e seus cargos foram sincronizados.`
+      );
+    }
 
     if (interaction.customId === "sentinela:verificar") {
       const required = [
