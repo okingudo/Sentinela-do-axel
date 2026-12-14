@@ -75,7 +75,7 @@ client.on("interactionCreate", async (interaction) => {
         });
       }
 
-      const url = createLink(interaction.user.id);
+      const url = await createLink(interaction.user.id);
       return interaction.reply({
         content: "🛡️ **Vincule sua conta Roblox pelo botão abaixo.** O Sentinela nunca pede sua senha.",
         components: [
