@@ -9,9 +9,10 @@ const {
   ButtonStyle,
   PermissionFlagsBits
 } = require("discord.js");
+const { createLink, syncDiscordRoles, startWebServer } = require("./roblox");
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers]
 });
 
 client.once("ready", () => {
@@ -37,7 +38,7 @@ client.on("interactionCreate", async (interaction) => {
           "Bem-vindo ao posto de verificação do **EB do Axel**.\n\n" +
           "Use os botões abaixo para vincular sua conta Roblox ou atualizar seus cargos no Discord.\n\n" +
           "• **Verificar:** vincula sua conta Roblox com segurança.\n" +
-          "• **Atualizar cargos:** consulta seu grupo e sincroniza sua patente."
+          "• **Atualizar cargos:** consulta sua patente e sincroniza seus cargos."
         )
         .setFooter({ text: "Disciplina • Respeito • União" });
 
@@ -60,22 +61,40 @@ client.on("interactionCreate", async (interaction) => {
     if (!interaction.isButton()) return;
 
     if (interaction.customId === "sentinela:verificar") {
+      const required = [
+        "ROBLOX_CLIENT_ID",
+        "ROBLOX_CLIENT_SECRET",
+        "ROBLOX_REDIRECT_URI",
+        "DATABASE_URL"
+      ];
+      const missing = required.filter((key) => !process.env[key]);
+      if (missing.length) {
+        return interaction.reply({
+          content: "⚙️ A verificação ainda não foi ativada pelo administrador do bot. Falta configurar: " + missing.join(", "),
+          ephemeral: true
+        });
+      }
+
+      const url = createLink(interaction.user.id);
       return interaction.reply({
-        content:
-          "🛡️ **Verificação Roblox**\n\n" +
-          "A vinculação segura por OAuth ainda está sendo configurada. " +
-          "Nenhuma senha Roblox será solicitada pelo Sentinela.",
+        content: "🛡️ **Vincule sua conta Roblox pelo botão abaixo.** O Sentinela nunca pede sua senha.",
+        components: [
+          new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+              .setLabel("Entrar com Roblox")
+              .setStyle(ButtonStyle.Link)
+              .setURL(url)
+          )
+        ],
         ephemeral: true
       });
     }
 
     if (interaction.customId === "sentinela:atualizar") {
-      return interaction.reply({
-        content:
-          "🔄 **Atualização de cargos**\n\n" +
-          "Primeiro, conclua a vinculação da sua conta Roblox pelo botão **Verificar**. " +
-          "A sincronização automática de patentes ainda está sendo configurada.",
-        ephemeral: true
+      await interaction.deferReply({ ephemeral: true });
+      const result = await syncDiscordRoles(interaction.user.id, interaction.guild);
+      return interaction.editReply({
+        content: result.ok ? "✅ " + result.message : "ℹ️ " + result.message
       });
     }
   } catch (error) {
@@ -85,6 +104,10 @@ client.on("interactionCreate", async (interaction) => {
         content: "❌ Ocorreu um erro ao processar essa ação. Tente novamente mais tarde.",
         ephemeral: true
       }).catch(() => {});
+    } else if (interaction.isRepliable() && interaction.deferred) {
+      await interaction.editReply({
+        content: "❌ Ocorreu um erro ao processar essa ação. Tente novamente mais tarde."
+      }).catch(() => {});
     }
   }
 });
@@ -93,4 +116,5 @@ if (!process.env.DISCORD_TOKEN) {
   throw new Error("A variável DISCORD_TOKEN não foi configurada.");
 }
 
+startWebServer();
 client.login(process.env.DISCORD_TOKEN);
