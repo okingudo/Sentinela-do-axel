@@ -7,7 +7,10 @@ const {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  PermissionFlagsBits
+  PermissionFlagsBits,
+  REST,
+  Routes,
+  SlashCommandBuilder
 } = require("discord.js");
 const { createLink, syncDiscordRoles, startWebServer } = require("./roblox");
 
@@ -15,7 +18,7 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
-client.once("ready", () => {
+client.once("clientReady", () => {
   console.log(`Sentinela iniciado como ${client.user.tag}`);
 });
 
@@ -116,5 +119,30 @@ if (!process.env.DISCORD_TOKEN) {
   throw new Error("A variável DISCORD_TOKEN não foi configurada.");
 }
 
-startWebServer();
-client.login(process.env.DISCORD_TOKEN);
+async function start() {
+  const { DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_GUILD_ID } = process.env;
+
+  if (!DISCORD_CLIENT_ID || !DISCORD_GUILD_ID) {
+    throw new Error("Configure DISCORD_CLIENT_ID e DISCORD_GUILD_ID no Render.");
+  }
+
+  const command = new SlashCommandBuilder()
+    .setName("painel")
+    .setDescription("Publica o painel de verificação do Sentinela")
+    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
+
+  const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
+  await rest.put(
+    Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_GUILD_ID),
+    { body: [command.toJSON()] }
+  );
+  console.log("Comando /painel registrado automaticamente.");
+
+  startWebServer();
+  await client.login(DISCORD_TOKEN);
+}
+
+start().catch((error) => {
+  console.error("Erro ao iniciar o Sentinela:", error);
+  process.exit(1);
+});
