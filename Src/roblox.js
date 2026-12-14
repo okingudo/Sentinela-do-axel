@@ -105,7 +105,7 @@ app.get("/roblox/callback", async (req, res) => {
     });
     if (!userResponse.ok) throw new Error("Falha ao consultar o perfil Roblox.");
     const user = await userResponse.json();
-    if (!user.sub || !/^\\d+$/.test(String(user.sub))) {
+    if (!user.sub || !/^\d+$/.test(String(user.sub))) {
       throw new Error("O Roblox retornou um identificador de usuário inválido.");
     }
 
