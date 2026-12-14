@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "discord.js": "^14.25.1",
-    "dotenv": "^16.4.7"
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "pg": "^8.16.3"
   }
 }
