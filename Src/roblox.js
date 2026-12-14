@@ -4,6 +4,7 @@ const { Pool } = require("pg");
 
 const GROUP_ID = "98950517";
 const app = express();
+let discordClient = null;
 
 const pool = process.env.DATABASE_URL
   ? new Pool({
@@ -32,6 +33,15 @@ async function ensureDatabase() {
   `);
 }
 
+async function getLinkedAccount(discordUserId) {
+  await ensureDatabase();
+  const result = await pool.query(
+    "SELECT roblox_username FROM roblox_links WHERE discord_user_id = $1",
+    [discordUserId]
+  );
+  return result.rows[0]?.roblox_username || null;
+}
+
 async function createLink(discordUserId) {
   await ensureDatabase();
 
@@ -41,7 +51,7 @@ async function createLink(discordUserId) {
 
   await pool.query(
     `INSERT INTO roblox_oauth_states (state, discord_user_id, code_verifier, expires_at)
-     VALUES ($1, $2, $3, NOW() + INTERVAL '10 minutes')`,
+     VALUES ($1, $2, $3, NOW() + INTERVAL '15 minutes')`,
     [state, discordUserId, verifier]
   );
 
@@ -59,73 +69,6 @@ async function createLink(discordUserId) {
   return url.toString();
 }
 
-app.get("/roblox/callback", async (req, res) => {
-  const { code, state, error } = req.query;
-  if (error) return res.status(400).send("A autorização Roblox foi cancelada. Volte ao Discord e tente novamente.");
-  if (typeof state !== "string" || typeof code !== "string") {
-    return res.status(400).send("Retorno OAuth inválido. Volte ao Discord e tente novamente.");
-  }
-
-  try {
-    await ensureDatabase();
-    const pendingResult = await pool.query(
-      `DELETE FROM roblox_oauth_states
-       WHERE state = $1 AND expires_at > NOW()
-       RETURNING discord_user_id, code_verifier`,
-      [state]
-    );
-    if (!pendingResult.rowCount) {
-      await pool.query("DELETE FROM roblox_oauth_states WHERE expires_at <= NOW()");
-      return res.status(400).send("Essa tentativa expirou ou já foi utilizada. Volte ao Discord e clique em Verificar novamente.");
-    }
-    const pending = {
-      discordUserId: pendingResult.rows[0].discord_user_id,
-      verifier: pendingResult.rows[0].code_verifier
-    };
-
-    const body = new URLSearchParams({
-      grant_type: "authorization_code",
-      code,
-      redirect_uri: process.env.ROBLOX_REDIRECT_URI,
-      client_id: process.env.ROBLOX_CLIENT_ID,
-      client_secret: process.env.ROBLOX_CLIENT_SECRET,
-      code_verifier: pending.verifier
-    });
-
-    const tokenResponse = await fetch("https://apis.roblox.com/oauth/v1/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body
-    });
-    if (!tokenResponse.ok) throw new Error("Falha ao trocar o código OAuth.");
-    const tokenData = await tokenResponse.json();
-
-    const userResponse = await fetch("https://apis.roblox.com/oauth/v1/userinfo", {
-      headers: { Authorization: `Bearer ${tokenData.access_token}` }
-    });
-    if (!userResponse.ok) throw new Error("Falha ao consultar o perfil Roblox.");
-    const user = await userResponse.json();
-    if (!user.sub || !/^\d+$/.test(String(user.sub))) {
-      throw new Error("O Roblox retornou um identificador de usuário inválido.");
-    }
-
-    await pool.query(
-      `INSERT INTO roblox_links (discord_user_id, roblox_user_id, roblox_username)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (discord_user_id)
-       DO UPDATE SET roblox_user_id = EXCLUDED.roblox_user_id,
-                     roblox_username = EXCLUDED.roblox_username,
-                     linked_at = NOW()`,
-      [pending.discordUserId, String(user.sub), user.preferred_username || user.name || "Roblox"]
-    );
-
-    res.send("<h2>Conta Roblox vinculada!</h2><p>Você já pode voltar ao Discord e clicar em Atualizar cargos.</p>");
-  } catch (err) {
-    console.error("Erro no callback Roblox:", err);
-    res.status(500).send("Não foi possível concluir a vinculação. Volte ao Discord e tente novamente.");
-  }
-});
-
 async function syncDiscordRoles(discordUserId, guild) {
   await ensureDatabase();
 
@@ -134,12 +77,12 @@ async function syncDiscordRoles(discordUserId, guild) {
     [discordUserId]
   );
   if (!result.rowCount) {
-    return { ok: false, message: "Sua conta Roblox ainda não está vinculada. Clique em Verificar primeiro." };
+    return { ok: false, message: "Sua conta Roblox ainda não está vinculada." };
   }
 
   const mappingText = process.env.ROBLOX_ROLE_MAP;
   if (!mappingText) {
-    return { ok: false, message: "A configuração ROBLOX_ROLE_MAP ainda não foi definida pelo administrador." };
+    return { ok: false, message: "A configuração ROBLOX_ROLE_MAP ainda não foi definida." };
   }
 
   let roleMap;
@@ -170,7 +113,7 @@ async function syncDiscordRoles(discordUserId, guild) {
   if (!targetRoleId) {
     return {
       ok: false,
-      message: `Sua patente Roblox é **${rankName}**, mas ela ainda não foi mapeada para um cargo do Discord.`
+      message: `Sua patente Roblox é "${rankName}", mas ela ainda não foi mapeada para um cargo do Discord.`
     };
   }
 
@@ -185,14 +128,104 @@ async function syncDiscordRoles(discordUserId, guild) {
 
   return {
     ok: true,
-    message: `Cargos atualizados! Roblox: **${linked.roblox_username}** | Patente: **${rankName}**.`
+    member,
+    username: linked.roblox_username,
+    rankName
   };
 }
 
-function startWebServer() {
+function startWebServer(client) {
+  discordClient = client;
   const port = Number(process.env.PORT || 3000);
   app.get("/", (_req, res) => res.send("Sentinela do Axel online."));
+
+  app.get("/roblox/callback", async (req, res) => {
+    const { code, state, error } = req.query;
+    if (error) return res.status(400).send("A autorização Roblox foi cancelada. Volte ao Discord e tente novamente.");
+    if (typeof state !== "string" || typeof code !== "string") {
+      return res.status(400).send("Retorno OAuth inválido. Volte ao Discord e tente novamente.");
+    }
+
+    try {
+      await ensureDatabase();
+      const pendingResult = await pool.query(
+        `DELETE FROM roblox_oauth_states
+         WHERE state = $1 AND expires_at > NOW()
+         RETURNING discord_user_id, code_verifier`,
+        [state]
+      );
+      if (!pendingResult.rowCount) {
+        await pool.query("DELETE FROM roblox_oauth_states WHERE expires_at <= NOW()");
+        return res.status(400).send("Esse link expirou ou já foi utilizado. Volte ao Discord e gere outro.");
+      }
+      const pending = {
+        discordUserId: pendingResult.rows[0].discord_user_id,
+        verifier: pendingResult.rows[0].code_verifier
+      };
+
+      const body = new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: process.env.ROBLOX_REDIRECT_URI,
+        client_id: process.env.ROBLOX_CLIENT_ID,
+        client_secret: process.env.ROBLOX_CLIENT_SECRET,
+        code_verifier: pending.verifier
+      });
+
+      const tokenResponse = await fetch("https://apis.roblox.com/oauth/v1/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body
+      });
+      if (!tokenResponse.ok) throw new Error("Falha ao trocar o código OAuth.");
+      const tokenData = await tokenResponse.json();
+
+      const userResponse = await fetch("https://apis.roblox.com/oauth/v1/userinfo", {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` }
+      });
+      if (!userResponse.ok) throw new Error("Falha ao consultar o perfil Roblox.");
+      const user = await userResponse.json();
+      if (!user.sub || !/^\\d+$/.test(String(user.sub))) {
+        throw new Error("O Roblox retornou um identificador de usuário inválido.");
+      }
+
+      const username = user.preferred_username || user.name || "Roblox";
+      await pool.query(
+        `INSERT INTO roblox_links (discord_user_id, roblox_user_id, roblox_username)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (discord_user_id)
+         DO UPDATE SET roblox_user_id = EXCLUDED.roblox_user_id,
+                       roblox_username = EXCLUDED.roblox_username,
+                       linked_at = NOW()`,
+        [pending.discordUserId, String(user.sub), username]
+      );
+
+      if (!discordClient) throw new Error("Cliente Discord ainda não está disponível.");
+      const guild = await discordClient.guilds.fetch(process.env.DISCORD_GUILD_ID);
+      const sync = await syncDiscordRoles(pending.discordUserId, guild);
+      if (!sync.ok) {
+        return res.status(200).send(`<h2>Conta Roblox vinculada!</h2><p>${sync.message}</p><p>Avise a administração para corrigir a sincronização dos cargos.</p>`);
+      }
+
+      let nicknameUpdated = true;
+      try {
+        await sync.member.setNickname(username, "Sincronização da conta Roblox");
+      } catch (nicknameError) {
+        nicknameUpdated = false;
+        console.error("Não foi possível atualizar o apelido:", nicknameError);
+      }
+
+      const nicknameMessage = nicknameUpdated
+        ? "Os cargos e o apelido do Discord foram atualizados."
+        : "Os cargos foram atualizados, mas não foi possível alterar seu apelido. Verifique a permissão Gerenciar apelidos e a hierarquia do bot.";
+      res.send(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sentinela do Axel</title><body style="font-family:Arial,sans-serif;background:#111;color:#eee;padding:32px"><h2>Verificação concluída!</h2><p>Conta Roblox: <strong>${username.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}</strong></p><p>${nicknameMessage}</p><p>Você já pode voltar ao Discord.</p></body></html>`);
+    } catch (err) {
+      console.error("Erro no callback Roblox:", err);
+      res.status(500).send("Não foi possível concluir a verificação. Volte ao Discord e gere um novo link.");
+    }
+  });
+
   app.listen(port, () => console.log(`Servidor OAuth ativo na porta ${port}`));
 }
 
-module.exports = { createLink, syncDiscordRoles, startWebServer };
+module.exports = { createLink, getLinkedAccount, syncDiscordRoles, startWebServer };
