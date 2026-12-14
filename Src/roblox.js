@@ -3,7 +3,6 @@ const express = require("express");
 const { Pool } = require("pg");
 
 const GROUP_ID = "98950517";
-const pendingLinks = new Map();
 const app = express();
 
 const pool = process.env.DATABASE_URL
@@ -23,18 +22,28 @@ async function ensureDatabase() {
       linked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS roblox_oauth_states (
+      state TEXT PRIMARY KEY,
+      discord_user_id TEXT NOT NULL,
+      code_verifier TEXT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL
+    )
+  `);
 }
 
-function createLink(discordUserId) {
+async function createLink(discordUserId) {
+  await ensureDatabase();
+
   const state = crypto.randomBytes(32).toString("base64url");
   const verifier = crypto.randomBytes(32).toString("base64url");
   const challenge = crypto.createHash("sha256").update(verifier).digest("base64url");
 
-  pendingLinks.set(state, {
-    discordUserId,
-    verifier,
-    expiresAt: Date.now() + 10 * 60 * 1000
-  });
+  await pool.query(
+    `INSERT INTO roblox_oauth_states (state, discord_user_id, code_verifier, expires_at)
+     VALUES ($1, $2, $3, NOW() + INTERVAL '10 minutes')`,
+    [state, discordUserId, verifier]
+  );
 
   const url = new URL("https://apis.roblox.com/oauth/v1/authorize");
   url.search = new URLSearchParams({
@@ -57,13 +66,23 @@ app.get("/roblox/callback", async (req, res) => {
     return res.status(400).send("Retorno OAuth inválido. Volte ao Discord e tente novamente.");
   }
 
-  const pending = pendingLinks.get(state);
-  pendingLinks.delete(state);
-  if (!pending || pending.expiresAt < Date.now()) {
-    return res.status(400).send("Essa tentativa expirou. Volte ao Discord e clique em Verificar novamente.");
-  }
-
   try {
+    await ensureDatabase();
+    const pendingResult = await pool.query(
+      `DELETE FROM roblox_oauth_states
+       WHERE state = $1 AND expires_at > NOW()
+       RETURNING discord_user_id, code_verifier`,
+      [state]
+    );
+    if (!pendingResult.rowCount) {
+      await pool.query("DELETE FROM roblox_oauth_states WHERE expires_at <= NOW()");
+      return res.status(400).send("Essa tentativa expirou ou já foi utilizada. Volte ao Discord e clique em Verificar novamente.");
+    }
+    const pending = {
+      discordUserId: pendingResult.rows[0].discord_user_id,
+      verifier: pendingResult.rows[0].code_verifier
+    };
+
     const body = new URLSearchParams({
       grant_type: "authorization_code",
       code,
@@ -86,8 +105,10 @@ app.get("/roblox/callback", async (req, res) => {
     });
     if (!userResponse.ok) throw new Error("Falha ao consultar o perfil Roblox.");
     const user = await userResponse.json();
+    if (!user.sub || !/^\\d+$/.test(String(user.sub))) {
+      throw new Error("O Roblox retornou um identificador de usuário inválido.");
+    }
 
-    await ensureDatabase();
     await pool.query(
       `INSERT INTO roblox_links (discord_user_id, roblox_user_id, roblox_username)
        VALUES ($1, $2, $3)
