@@ -1,0 +1,14 @@
+name: Manter Sentinela ativo
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Acordar serviço no Render
+        run: |
+          curl --fail --silent --show-error --max-time 30 https://sentinela-do-axel.onrender.com/ > /dev/null
