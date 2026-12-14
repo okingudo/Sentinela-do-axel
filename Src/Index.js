@@ -38,7 +38,7 @@ client.on("interactionCreate", async (interaction) => {
         .setColor(0xC9A227)
         .setTitle("🛡️ Sentinela do Axel")
         .setDescription(
-          "Bem-vindo ao posto de verificação do **EB do Axel**.\\n\\n" +
+          "Bem-vindo ao posto de verificação do **EB do Axel**.\n\n" +
           "Clique no botão abaixo para vincular sua conta Roblox. Seus cargos serão sincronizados automaticamente após a verificação."
         )
         .setFooter({ text: "Disciplina • Respeito • União" });
@@ -77,11 +77,11 @@ client.on("interactionCreate", async (interaction) => {
       const linkedUsername = await getLinkedAccount(interaction.user.id);
       const url = await createLink(interaction.user.id);
       const description = linkedUsername
-        ? `Abra o link e entre com a sua conta do Roblox. Os cargos e o apelido chegam **na hora**. Você já verificou como **${linkedUsername}**. Deseja trocar de conta? É só fazer de novo; a antiga sai sozinha.\\n-# Este link é só seu, vale 15 minutos e funciona uma vez. Não mande para ninguém.`
-        : "Abra o link e entre com a sua conta do Roblox. Os cargos chegam **na hora**.\\n-# Este link é só seu, vale 15 minutos e funciona uma vez. Não mande para ninguém.";
+        ? `Abra o link e entre com a sua conta do Roblox. Os cargos e o apelido chegam **na hora**. Você já verificou como **${linkedUsername}**. Deseja trocar de conta? É só fazer de novo; a antiga sai sozinha.\n-# Este link é só seu, vale 15 minutos e funciona uma vez. Não mande para ninguém.`
+        : "Abra o link e entre com a sua conta do Roblox. Os cargos chegam **na hora**.\n-# Este link é só seu, vale 15 minutos e funciona uma vez. Não mande para ninguém.";
 
       return interaction.editReply({
-        content: `# Sua verificação\\n\\n${description}`,
+        content: `# Sua verificação\n\n${description}`,
         components: [
           new ActionRowBuilder().addComponents(
             new ButtonBuilder()
