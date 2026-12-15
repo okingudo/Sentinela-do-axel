@@ -12,7 +12,7 @@ const {
   Routes,
   SlashCommandBuilder
 } = require("discord.js");
-const { createLink, getLinkedAccount, syncDiscordRoles, startWebServer } = require("./roblox");
+const { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, startWebServer } = require("./roblox");
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
@@ -44,7 +44,12 @@ function createPanelPayload() {
       .setLabel("Como se verificar")
       .setEmoji("📹")
       .setStyle(ButtonStyle.Link)
-      .setURL(`https://discord.com/channels/${process.env.DISCORD_GUILD_ID}/1568747734717169785`)
+      .setURL(`https://discord.com/channels/${process.env.DISCORD_GUILD_ID}/1568747734717169785`),
+    new ButtonBuilder()
+      .setCustomId("sentinela:desvincular")
+      .setLabel("Desvincular conta")
+      .setEmoji("🔗")
+      .setStyle(ButtonStyle.Danger)
   );
 
   return { embeds: [embed], components: [row] };
@@ -102,6 +107,49 @@ client.on("interactionCreate", async (interaction) => {
       return interaction.editReply(
         `✅ Patente atualizada! Sua conta **${sync.username}** está na patente **${sync.rankName}** e seus cargos foram sincronizados.`
       );
+    }
+
+    if (interaction.customId === "sentinela:desvincular") {
+      const linkedUsername = await getLinkedAccount(interaction.user.id);
+      if (!linkedUsername) {
+        return interaction.reply({ content: "❌ Você não possui uma conta Roblox vinculada.", ephemeral: true });
+      }
+
+      return interaction.reply({
+        content: `⚠️ Tem certeza de que deseja desvincular a conta **${linkedUsername}**? Os cargos de patente sincronizados pelo Sentinela também serão removidos.`,
+        components: [
+          new ActionRowBuilder().addComponents(
+            new ButtonBuilder()
+              .setCustomId("sentinela:desvincular:confirmar")
+              .setLabel("Sim, desvincular")
+              .setStyle(ButtonStyle.Danger),
+            new ButtonBuilder()
+              .setCustomId("sentinela:desvincular:cancelar")
+              .setLabel("Cancelar")
+              .setStyle(ButtonStyle.Secondary)
+          )
+        ],
+        ephemeral: true
+      });
+    }
+
+    if (interaction.customId === "sentinela:desvincular:cancelar") {
+      return interaction.update({ content: "Desvinculação cancelada. Sua conta continua vinculada.", components: [] });
+    }
+
+    if (interaction.customId === "sentinela:desvincular:confirmar") {
+      await interaction.deferUpdate();
+      const guild = await client.guilds.fetch(process.env.DISCORD_GUILD_ID);
+      const result = await unlinkAccount(interaction.user.id, guild);
+
+      if (!result.ok) {
+        return interaction.editReply({ content: "❌ " + result.message, components: [] });
+      }
+
+      return interaction.editReply({
+        content: `✅ A conta Roblox **${result.username}** foi desvinculada e os cargos de patente sincronizados pelo Sentinela foram removidos.`,
+        components: []
+      });
     }
 
     if (interaction.customId === "sentinela:verificar") {
