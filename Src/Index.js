@@ -95,15 +95,18 @@ client.on("messageCreate", async (message) => {
   }
 
   try {
-    const response = await fetch("https://api.waifu.pics/sfw/kiss");
-    if (!response.ok) throw new Error(`API de imagens respondeu com status ${response.status}`);
+    const response = await fetch("https://nekos.best/api/v2/kiss", {
+      headers: { "User-Agent": "SentinelaDoAxel (https://github.com/okingudo/Sentinela-do-axel)" }
+    });
+    if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
     const data = await response.json();
-    if (!data.url) throw new Error("A API não retornou uma imagem.");
+    const imageUrl = data.results?.[0]?.url;
+    if (!imageUrl) throw new Error("A API não retornou uma imagem.");
 
     const embed = new EmbedBuilder()
       .setColor(0xF48FB1)
       .setDescription(`💋 **${message.author}** deu um beijo em **${target}**!`)
-      .setImage(data.url)
+      .setImage(imageUrl)
       .setFooter({ text: "Sentinela do Axel • Beijos em estilo anime" });
 
     await message.reply({ embeds: [embed] });
