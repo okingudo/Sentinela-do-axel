@@ -18,52 +18,71 @@ const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
-client.once("clientReady", () => {
+const PANEL_CHANNEL_ID = "1567587626905505812";
+
+function createPanelPayload() {
+  const embed = new EmbedBuilder()
+    .setColor(0xC9A227)
+    .setTitle("🛡️ Sentinela do Axel")
+    .setDescription(
+      "Bem-vindo ao posto de verificação do **EB do Axel**.\\n\\n" +
+      "Clique no botão abaixo para vincular sua conta Roblox. Seus cargos serão sincronizados automaticamente após a verificação."
+    )
+    .setFooter({ text: "Disciplina • Respeito • União" });
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId("sentinela:verificar")
+      .setLabel("Verificar")
+      .setEmoji("🛡️")
+      .setStyle(ButtonStyle.Success),
+    new ButtonBuilder()
+      .setCustomId("sentinela:atualizar")
+      .setLabel("Atualizar patente")
+      .setEmoji("🔄")
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setLabel("Como se verificar")
+      .setEmoji("📹")
+      .setStyle(ButtonStyle.Link)
+      .setURL(`https://discord.com/channels/${process.env.DISCORD_GUILD_ID}/1568747734717169785`)
+  );
+
+  return { embeds: [embed], components: [row] };
+}
+
+async function publishOrUpdatePanel() {
+  const channel = await client.channels.fetch(PANEL_CHANNEL_ID);
+  if (!channel?.isTextBased() || !channel.messages) {
+    throw new Error("O canal configurado para o painel não é um canal de texto acessível.");
+  }
+
+  const messages = await channel.messages.fetch({ limit: 100 });
+  const existing = messages.find((message) =>
+    message.author.id === client.user.id &&
+    message.embeds.some((embed) => embed.title === "🛡️ Sentinela do Axel")
+  );
+
+  if (existing) {
+    await existing.edit(createPanelPayload());
+    console.log("Painel permanente atualizado.");
+  } else {
+    await channel.send(createPanelPayload());
+    console.log("Painel permanente publicado.");
+  }
+}
+
+client.once("clientReady", async () => {
   console.log(`Sentinela iniciado como ${client.user.tag}`);
+  try {
+    await publishOrUpdatePanel();
+  } catch (error) {
+    console.error("Erro ao publicar/atualizar o painel permanente:", error);
+  }
 });
 
 client.on("interactionCreate", async (interaction) => {
   try {
-    if (interaction.isChatInputCommand()) {
-      if (interaction.commandName !== "painel") return;
-
-      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-        return interaction.reply({
-          content: "❌ Você precisa da permissão **Gerenciar servidor** para publicar o painel.",
-          ephemeral: true
-        });
-      }
-
-      const embed = new EmbedBuilder()
-        .setColor(0xC9A227)
-        .setTitle("🛡️ Sentinela do Axel")
-        .setDescription(
-          "Bem-vindo ao posto de verificação do **EB do Axel**.\n\n" +
-          "Clique no botão abaixo para vincular sua conta Roblox. Seus cargos serão sincronizados automaticamente após a verificação."
-        )
-        .setFooter({ text: "Disciplina • Respeito • União" });
-
-      const row = new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId("sentinela:verificar")
-          .setLabel("Verificar")
-          .setEmoji("🛡️")
-          .setStyle(ButtonStyle.Success),
-        new ButtonBuilder()
-          .setCustomId("sentinela:atualizar")
-          .setLabel("Atualizar patente")
-          .setEmoji("🔄")
-          .setStyle(ButtonStyle.Primary),
-        new ButtonBuilder()
-          .setLabel("Como se verificar")
-          .setEmoji("📹")
-          .setStyle(ButtonStyle.Link)
-          .setURL(`https://discord.com/channels/${process.env.DISCORD_GUILD_ID}/1568747734717169785`)
-      );
-
-      return interaction.reply({ embeds: [embed], components: [row] });
-    }
-
     if (!interaction.isButton()) return;
 
     if (interaction.customId === "sentinela:atualizar") {
@@ -148,17 +167,12 @@ async function start() {
     throw new Error("Configure DISCORD_CLIENT_ID e DISCORD_GUILD_ID no Render.");
   }
 
-  const command = new SlashCommandBuilder()
-    .setName("painel")
-    .setDescription("Publica o painel de verificação do Sentinela")
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild);
-
   const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
   await rest.put(
     Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_GUILD_ID),
-    { body: [command.toJSON()] }
+    { body: [] }
   );
-  console.log("Comando /painel registrado automaticamente.");
+  console.log("Comando /painel removido; o painel será publicado automaticamente.");
 
   startWebServer(client);
   await client.login(DISCORD_TOKEN);
