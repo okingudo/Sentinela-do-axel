@@ -256,4 +256,4 @@ function startWebServer(client) {
   app.listen(port, () => console.log(`Servidor OAuth ativo na porta ${port}`));
 }
 
-module.exports = { createLink, getLinkedAccount, syncDiscordRoles, startWebServer };
+module.exports = { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, startWebServer };
