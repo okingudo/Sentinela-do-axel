@@ -15,7 +15,7 @@ const {
 const { createLink, getLinkedAccount, syncDiscordRoles, startWebServer } = require("./roblox");
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
 });
 
 const PANEL_CHANNEL_ID = "1567587626905505812";
@@ -77,6 +77,39 @@ client.once("clientReady", async () => {
     await publishOrUpdatePanel();
   } catch (error) {
     console.error("Erro ao publicar/atualizar o painel permanente:", error);
+  }
+});
+
+client.on("messageCreate", async (message) => {
+  if (message.author.bot || !message.guild || !message.content.startsWith("+")) return;
+
+  const [command] = message.content.trim().split(/\\s+/);
+  if (command.toLowerCase() !== "+beijar") return;
+
+  const target = message.mentions.users.first();
+  if (!target) {
+    return message.reply("💋 Mencione alguém para receber o beijo! Exemplo: `+beijar @usuário`");
+  }
+  if (target.id === message.author.id) {
+    return message.reply("KKKK, beijo em si mesmo? Mencione outra pessoa. 💀");
+  }
+
+  try {
+    const response = await fetch("https://api.waifu.pics/sfw/kiss");
+    if (!response.ok) throw new Error(`API de imagens respondeu com status ${response.status}`);
+    const data = await response.json();
+    if (!data.url) throw new Error("A API não retornou uma imagem.");
+
+    const embed = new EmbedBuilder()
+      .setColor(0xF48FB1)
+      .setDescription(`💋 **${message.author}** deu um beijo em **${target}**!`)
+      .setImage(data.url)
+      .setFooter({ text: "Sentinela do Axel • Beijos em estilo anime" });
+
+    await message.reply({ embeds: [embed] });
+  } catch (error) {
+    console.error("Erro no comando +beijar:", error);
+    await message.reply("❌ Não consegui carregar uma imagem agora. Tente novamente daqui a pouco.");
   }
 });
 
