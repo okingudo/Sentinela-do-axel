@@ -81,17 +81,17 @@ client.once("clientReady", async () => {
 });
 
 client.on("messageCreate", async (message) => {
-  if (message.author.bot || !message.guild || !message.content.startsWith("+")) return;
+  if (message.author.bot || !message.guild || !message.content.startsWith(".")) return;
 
-  const [command] = message.content.trim().split(/\\s+/);
-  if (command.toLowerCase() !== "+beijar") return;
+  const [command] = message.content.trim().split(/\s+/);
+  if (command.toLowerCase() !== ".beijar") return;
 
   const target = message.mentions.users.first();
   if (!target) {
-    return message.reply("💋 Mencione alguém para receber o beijo! Exemplo: `+beijar @usuário`");
+    return message.reply("💋 Marque alguém usando a menção do Discord (selecione a pessoa na lista). Exemplo: `.beijar @usuário`");
   }
   if (target.id === message.author.id) {
-    return message.reply("KKKK, beijo em si mesmo? Mencione outra pessoa. 💀");
+    return message.reply("KKKK, beijo em si mesmo? Marque outra pessoa. 💀");
   }
 
   try {
@@ -108,7 +108,7 @@ client.on("messageCreate", async (message) => {
 
     await message.reply({ embeds: [embed] });
   } catch (error) {
-    console.error("Erro no comando +beijar:", error);
+    console.error("Erro no comando .beijar:", error);
     await message.reply("❌ Não consegui carregar uma imagem agora. Tente novamente daqui a pouco.");
   }
 });
