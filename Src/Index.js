@@ -25,8 +25,7 @@ function createPanelPayload() {
     .setColor(0xC9A227)
     .setTitle("🛡️ Sentinela do Axel")
     .setDescription(
-      "Bem-vindo ao posto de verificação do **EB do Axel**.\\n\\n" +
-      "Clique no botão abaixo para vincular sua conta Roblox. Seus cargos serão sincronizados automaticamente após a verificação."
+      "Bem-vindo ao posto de verificação do **EB do Axel**. Clique no botão abaixo para vincular sua conta Roblox. Seus cargos serão sincronizados automaticamente após a verificação."
     )
     .setFooter({ text: "Disciplina • Respeito • União" });
 
