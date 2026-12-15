@@ -248,6 +248,35 @@ client.on("messageCreate", async (message) => {
 
 client.on("interactionCreate", async (interaction) => {
   try {
+    if (interaction.isChatInputCommand() && ["lock", "unlock"].includes(interaction.commandName)) {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+        return interaction.reply({ content: "❌ Você precisa da permissão **Gerenciar canais**.", ephemeral: true });
+      }
+
+      const locking = interaction.commandName === "lock";
+      const limitRole = interaction.options.getRole("cargo");
+      await interaction.channel.permissionOverwrites.edit(
+        interaction.guild.roles.everyone,
+        { SendMessages: locking ? false : null }
+      );
+
+      if (locking && limitRole) {
+        const higherRoles = interaction.guild.roles.cache.filter(
+          role => role.id !== interaction.guild.id && role.position > limitRole.position
+        );
+        for (const [, role] of higherRoles) {
+          await interaction.channel.permissionOverwrites.edit(role, { SendMessages: true });
+        }
+        return interaction.reply({
+          content: `🔒 Canal bloqueado até **${limitRole.name}**! Cargos acima dele podem continuar escrevendo.`
+        });
+      }
+
+      return interaction.reply({
+        content: locking ? "🔒 Canal bloqueado para todos!" : "🔓 Canal desbloqueado!"
+      });
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "ship") {
       const first = interaction.options.getUser("usuario1", true);
       const second = interaction.options.getUser("usuario2") || interaction.user;
@@ -501,6 +530,19 @@ async function start() {
 
   const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
   const commands = [
+    new SlashCommandBuilder()
+      .setName("lock")
+      .setDescription("Bloqueia o canal, opcionalmente até um cargo.")
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+      .addRoleOption(option =>
+        option.setName("cargo")
+          .setDescription("Cargo limite; cargos acima dele poderão escrever.")
+          .setRequired(false)
+      ),
+    new SlashCommandBuilder()
+      .setName("unlock")
+      .setDescription("Libera o canal para todos.")
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
     new SlashCommandBuilder()
       .setName("abraçar")
       .setDescription("Dê um abraço em alguém.")
