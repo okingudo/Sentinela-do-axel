@@ -125,6 +125,37 @@ client.on("messageCreate", async (message) => {
 
 client.on("interactionCreate", async (interaction) => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === "ship") {
+      const first = interaction.options.getUser("usuario1", true);
+      const second = interaction.options.getUser("usuario2") || interaction.user;
+      const percentage = Math.floor(Math.random() * 101);
+      const filled = Math.round(percentage / 10);
+      const bar = "💗".repeat(filled) + "🖤".repeat(10 - filled);
+      let verdict;
+
+      if (first.id === second.id) {
+        verdict = "Amor-próprio em primeiro lugar. KKKKK 💅";
+      } else if (percentage >= 90) {
+        verdict = "Casal feito sob medida! Já pode escolher a data do casamento. 💍";
+      } else if (percentage >= 70) {
+        verdict = "Tem química aí! 👀";
+      } else if (percentage >= 40) {
+        verdict = "Talvez role alguma coisa... 🤔";
+      } else if (percentage >= 20) {
+        verdict = "A amizade tem futuro. O romance, nem tanto. 😅";
+      } else {
+        verdict = "Vish... melhor deixar só na amizade. 💀";
+      }
+
+      const embed = new EmbedBuilder()
+        .setColor(0xF48FB1)
+        .setTitle("💘 Calculadora de Ship")
+        .setDescription(`**${first.username}** + **${second.username}**\\n\\n${bar}\\n**Compatibilidade: ${percentage}%**\\n\\n${verdict}`)
+        .setFooter({ text: "Resultado aleatório, não levem a sério KKKK" });
+
+      return interaction.reply({ embeds: [embed] });
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "beijar") {
       const target = interaction.options.getUser("usuario", true);
       if (target.id === interaction.user.id) {
@@ -285,6 +316,19 @@ async function start() {
         option.setName("usuario")
           .setDescription("Pessoa que receberá o beijo")
           .setRequired(true)
+      ),
+    new SlashCommandBuilder()
+      .setName("ship")
+      .setDescription("Veja a compatibilidade entre duas pessoas.")
+      .addUserOption(option =>
+        option.setName("usuario1")
+          .setDescription("Primeira pessoa")
+          .setRequired(true)
+      )
+      .addUserOption(option =>
+        option.setName("usuario2")
+          .setDescription("Segunda pessoa (opcional)")
+          .setRequired(false)
       )
   ];
 
@@ -292,7 +336,7 @@ async function start() {
     Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_GUILD_ID),
     { body: commands.map(command => command.toJSON()) }
   );
-  console.log("Comandos slash registrados: /beijar");
+  console.log("Comandos slash registrados: /beijar e /ship");
 
   startWebServer(client);
   await client.login(DISCORD_TOKEN);
