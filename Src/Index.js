@@ -123,6 +123,43 @@ client.on("messageCreate", async (message) => {
     return message.reply({ embeds: [embed] });
   }
 
+  if (command.toLowerCase() === ".abraçar" || command.toLowerCase() === ".abracar") {
+    const target = message.mentions.users.first();
+    if (!target) {
+      return message.reply("🫂 Marque alguém para abraçar. Exemplo: `.abraçar @usuário`");
+    }
+    if (target.id === message.author.id) {
+      return message.reply("KKKK, abraço em si mesmo? Marque outra pessoa. 💀");
+    }
+
+    try {
+      const response = await fetch("https://nekos.best/api/v2/hug", {
+        headers: { "User-Agent": "SentinelaDoAxel (https://github.com/okingudo/Sentinela-do-axel)" }
+      });
+      if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
+      const data = await response.json();
+      const imageUrl = data.results?.[0]?.url;
+      if (!imageUrl) throw new Error("A API não retornou uma imagem.");
+
+      const button = new ButtonBuilder()
+        .setCustomId(`hug:reply:${message.author.id}:${target.id}:1:${Date.now()}`)
+        .setLabel("Retribuir abraço")
+        .setEmoji("🫂")
+        .setStyle(ButtonStyle.Primary);
+      const row = new ActionRowBuilder().addComponents(button);
+      const embed = new EmbedBuilder()
+        .setColor(0x90CAF9)
+        .setDescription(`🫂 **${message.author}** deu um abraço em **${target}**!\\n\\n💙 **Sequência: 1 abraço**`)
+        .setImage(imageUrl)
+        .setFooter({ text: "O abraço pode ser retribuído por até 5 minutos." });
+
+      return message.reply({ embeds: [embed], components: [row] });
+    } catch (error) {
+      console.error("Erro no comando .abraçar:", error);
+      return message.reply("❌ Não consegui carregar uma imagem de abraço agora. Tente novamente daqui a pouco.");
+    }
+  }
+
   if (command.toLowerCase() !== ".beijar") return;
 
   const target = message.mentions.users.first();
@@ -196,6 +233,36 @@ client.on("interactionCreate", async (interaction) => {
       return interaction.reply({ embeds: [embed] });
     }
 
+    if (interaction.isChatInputCommand() && interaction.commandName === "abraçar") {
+      const target = interaction.options.getUser("usuario", true);
+      if (target.id === interaction.user.id) {
+        return interaction.reply({ content: "KKKK, abraço em si mesmo? Marque outra pessoa. 💀", ephemeral: true });
+      }
+
+      await interaction.deferReply();
+      const response = await fetch("https://nekos.best/api/v2/hug", {
+        headers: { "User-Agent": "SentinelaDoAxel (https://github.com/okingudo/Sentinela-do-axel)" }
+      });
+      if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
+      const data = await response.json();
+      const imageUrl = data.results?.[0]?.url;
+      if (!imageUrl) throw new Error("A API não retornou uma imagem.");
+
+      const button = new ButtonBuilder()
+        .setCustomId(`hug:reply:${interaction.user.id}:${target.id}:1:${Date.now()}`)
+        .setLabel("Retribuir abraço")
+        .setEmoji("🫂")
+        .setStyle(ButtonStyle.Primary);
+      const row = new ActionRowBuilder().addComponents(button);
+      const embed = new EmbedBuilder()
+        .setColor(0x90CAF9)
+        .setDescription(`🫂 **${interaction.user}** deu um abraço em **${target}**!\\n\\n💙 **Sequência: 1 abraço**`)
+        .setImage(imageUrl)
+        .setFooter({ text: "O abraço pode ser retribuído por até 5 minutos." });
+
+      return interaction.editReply({ embeds: [embed], components: [row] });
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "beijar") {
       const target = interaction.options.getUser("usuario", true);
       if (target.id === interaction.user.id) {
@@ -227,6 +294,44 @@ client.on("interactionCreate", async (interaction) => {
     }
 
     if (!interaction.isButton()) return;
+
+    if (interaction.customId.startsWith("hug:reply:")) {
+      const [, , senderId, receiverId, countText, timestampText] = interaction.customId.split(":");
+      const count = Number(countText);
+      const startedAt = Number(timestampText);
+
+      if (interaction.user.id !== receiverId) {
+        return interaction.reply({ content: "Esse abraço é para a pessoa mencionada, não para você. 😅", ephemeral: true });
+      }
+      if (!Number.isFinite(startedAt) || Date.now() - startedAt > 5 * 60 * 1000) {
+        return interaction.reply({ content: "⏰ O prazo de 5 minutos para retribuir esse abraço acabou!", ephemeral: true });
+      }
+
+      await interaction.deferUpdate();
+      const response = await fetch("https://nekos.best/api/v2/hug", {
+        headers: { "User-Agent": "SentinelaDoAxel (https://github.com/okingudo/Sentinela-do-axel)" }
+      });
+      if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
+      const data = await response.json();
+      const imageUrl = data.results?.[0]?.url;
+      if (!imageUrl) throw new Error("A API não retornou uma imagem.");
+
+      const nextCount = count + 1;
+      const nextButton = new ButtonBuilder()
+        .setCustomId(`hug:reply:${receiverId}:${senderId}:${nextCount}:${Date.now()}`)
+        .setLabel("Retribuir abraço")
+        .setEmoji("🫂")
+        .setStyle(ButtonStyle.Primary);
+      const nextRow = new ActionRowBuilder().addComponents(nextButton);
+      const embed = new EmbedBuilder()
+        .setColor(0x90CAF9)
+        .setDescription(`🫂 **<@${receiverId}>** retribuiu o abraço de **<@${senderId}>**!\\n\\n💙 **Sequência: ${nextCount} ${nextCount === 1 ? "abraço" : "abraços"}**`)
+        .setImage(imageUrl)
+        .setFooter({ text: "Agora a outra pessoa pode retribuir em até 5 minutos." });
+
+      await interaction.message.edit({ embeds: [embed], components: [nextRow] });
+      return;
+    }
 
     if (interaction.customId.startsWith("kiss:reply:")) {
       const [, , senderId, receiverId, countText, timestampText] = interaction.customId.split(":");
@@ -350,6 +455,14 @@ async function start() {
   const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
   const commands = [
     new SlashCommandBuilder()
+      .setName("abraçar")
+      .setDescription("Dê um abraço em alguém.")
+      .addUserOption(option =>
+        option.setName("usuario")
+          .setDescription("Pessoa que receberá o abraço")
+          .setRequired(true)
+      ),
+    new SlashCommandBuilder()
       .setName("beijar")
       .setDescription("Dê um beijo em alguém.")
       .addUserOption(option =>
@@ -376,7 +489,7 @@ async function start() {
     Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_GUILD_ID),
     { body: commands.map(command => command.toJSON()) }
   );
-  console.log("Comandos slash registrados: /beijar e /ship");
+  console.log("Comandos slash registrados: /abraçar, /beijar e /ship");
 
   startWebServer(client);
   await client.login(DISCORD_TOKEN);
