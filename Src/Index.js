@@ -148,7 +148,7 @@ client.on("interactionCreate", async (interaction) => {
       const row = new ActionRowBuilder().addComponents(button);
       const embed = new EmbedBuilder()
         .setColor(0xF48FB1)
-        .setDescription(`💋 **${interaction.user}** deu um beijo em **${target}**!\\n\\n🔥 **Sequência: 1 beijo**`)
+        .setDescription(`💋 **${interaction.user}** deu um beijo em **${target}**!\n\n🔥 **Sequência: 1 beijo**`)
         .setImage(imageUrl)
         .setFooter({ text: "O beijo pode ser retribuído por até 5 minutos." });
 
