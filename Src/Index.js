@@ -95,7 +95,9 @@ client.on("messageCreate", async (message) => {
   }
 
   try {
-    const response = await fetch("https://nekos.best/api/v2/kiss", {\n      headers: { "User-Agent": "SentinelaDoAxel (https://github.com/okingudo/Sentinela-do-axel)" }\n    });
+    const response = await fetch("https://nekos.best/api/v2/kiss", {
+      headers: { "User-Agent": "SentinelaDoAxel (https://github.com/okingudo/Sentinela-do-axel)" }
+    });
     if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
     const data = await response.json();
     const imageUrl = data.results?.[0]?.url;
