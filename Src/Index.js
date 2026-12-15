@@ -149,7 +149,7 @@ client.on("messageCreate", async (message) => {
       const row = new ActionRowBuilder().addComponents(button);
       const embed = new EmbedBuilder()
         .setColor(0x90CAF9)
-        .setDescription(`🫂 **${message.author}** deu um abraço em **${target}**!\\n\\n💙 **Sequência: 1 abraço**`)
+        .setDescription(`🫂 **${message.author}** deu um abraço em **${target}**!\n\n💙 **Sequência: 1 abraço**`)
         .setImage(imageUrl)
         .setFooter({ text: "O abraço pode ser retribuído por até 5 minutos." });
 
@@ -256,7 +256,7 @@ client.on("interactionCreate", async (interaction) => {
       const row = new ActionRowBuilder().addComponents(button);
       const embed = new EmbedBuilder()
         .setColor(0x90CAF9)
-        .setDescription(`🫂 **${interaction.user}** deu um abraço em **${target}**!\\n\\n💙 **Sequência: 1 abraço**`)
+        .setDescription(`🫂 **${interaction.user}** deu um abraço em **${target}**!\n\n💙 **Sequência: 1 abraço**`)
         .setImage(imageUrl)
         .setFooter({ text: "O abraço pode ser retribuído por até 5 minutos." });
 
@@ -325,7 +325,7 @@ client.on("interactionCreate", async (interaction) => {
       const nextRow = new ActionRowBuilder().addComponents(nextButton);
       const embed = new EmbedBuilder()
         .setColor(0x90CAF9)
-        .setDescription(`🫂 **<@${receiverId}>** retribuiu o abraço de **<@${senderId}>**!\\n\\n💙 **Sequência: ${nextCount} ${nextCount === 1 ? "abraço" : "abraços"}**`)
+        .setDescription(`🫂 **<@${receiverId}>** retribuiu o abraço de **<@${senderId}>**!\n\n💙 **Sequência: ${nextCount} ${nextCount === 1 ? "abraço" : "abraços"}**`)
         .setImage(imageUrl)
         .setFooter({ text: "Agora a outra pessoa pode retribuir em até 5 minutos." });
 
