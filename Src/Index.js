@@ -154,7 +154,6 @@ client.on("interactionCreate", async (interaction) => {
         .setColor(0xF48FB1)
         .setTitle("💘 Calculadora de Ship")
         .setDescription(`**${first.username}** + **${second.username}**\n\n${bar}\n**Compatibilidade: ${percentage}%**\n\n${verdict}`)
-        .setFooter({ text: "Resultado aleatório, não levem a sério KKKK" });
 
       return interaction.reply({ embeds: [embed] });
     }
