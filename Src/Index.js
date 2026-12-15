@@ -85,6 +85,44 @@ client.on("messageCreate", async (message) => {
   if (message.author.bot || !message.guild || !message.content.startsWith(".")) return;
 
   const [command] = message.content.trim().split(/\s+/);
+
+  if (command.toLowerCase() === ".ship") {
+    const mentionedUsers = [...message.mentions.users.values()];
+    if (mentionedUsers.length < 1) {
+      return message.reply("💘 Marque alguém para usar o ship. Exemplo: `.ship @usuário`");
+    }
+
+    const first = mentionedUsers[0];
+    const second = mentionedUsers[1] || message.author;
+    const pairKey = [first.id, second.id].sort().join(":");
+    const hash = createHash("sha256").update(pairKey).digest();
+    const percentage = hash.readUInt32BE(0) % 101;
+    const filled = Math.round(percentage / 10);
+    const bar = "💗".repeat(filled) + "🖤".repeat(10 - filled);
+    let verdict;
+
+    if (first.id === second.id) {
+      verdict = "Amor-próprio em primeiro lugar. KKKKK 💅";
+    } else if (percentage >= 90) {
+      verdict = "Casal feito sob medida! Já pode escolher a data do casamento. 💍";
+    } else if (percentage >= 70) {
+      verdict = "Tem química aí! 👀";
+    } else if (percentage >= 40) {
+      verdict = "Talvez role alguma coisa... 🤔";
+    } else if (percentage >= 20) {
+      verdict = "A amizade tem futuro. O romance, nem tanto. 😅";
+    } else {
+      verdict = "Vish... melhor deixar só na amizade. 💀";
+    }
+
+    const embed = new EmbedBuilder()
+      .setColor(0xF48FB1)
+      .setTitle("💘 Calculadora de Ship")
+      .setDescription(`**${first.username}** + **${second.username}**\n\n${bar}\n**Compatibilidade: ${percentage}%**\n\n${verdict}`);
+
+    return message.reply({ embeds: [embed] });
+  }
+
   if (command.toLowerCase() !== ".beijar") return;
 
   const target = message.mentions.users.first();
