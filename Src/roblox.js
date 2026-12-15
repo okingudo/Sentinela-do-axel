@@ -134,6 +134,45 @@ async function syncDiscordRoles(discordUserId, guild) {
   };
 }
 
+async function unlinkAccount(discordUserId, guild) {
+  await ensureDatabase();
+
+  const result = await pool.query(
+    "SELECT roblox_username FROM roblox_links WHERE discord_user_id = $1",
+    [discordUserId]
+  );
+  if (!result.rowCount) {
+    return { ok: false, message: "Você não possui uma conta Roblox vinculada." };
+  }
+
+  const mappingText = process.env.ROBLOX_ROLE_MAP;
+  if (!mappingText) {
+    return { ok: false, message: "A configuração ROBLOX_ROLE_MAP ainda não foi definida." };
+  }
+
+  let roleMap;
+  try {
+    roleMap = JSON.parse(mappingText);
+  } catch {
+    return { ok: false, message: "A configuração ROBLOX_ROLE_MAP está inválida." };
+  }
+
+  const member = await guild.members.fetch(discordUserId);
+  const configuredRoleIds = [...new Set(Object.values(roleMap).map(String))];
+  const rolesToRemove = member.roles.cache.filter((role) => configuredRoleIds.includes(role.id));
+
+  if (rolesToRemove.size) {
+    await member.roles.remove(rolesToRemove, "Conta Roblox desvinculada pelo próprio usuário");
+  }
+
+  await pool.query(
+    "DELETE FROM roblox_links WHERE discord_user_id = $1",
+    [discordUserId]
+  );
+
+  return { ok: true, username: result.rows[0].roblox_username };
+}
+
 function startWebServer(client) {
   discordClient = client;
   const port = Number(process.env.PORT || 3000);
