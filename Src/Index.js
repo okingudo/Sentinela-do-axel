@@ -1,4 +1,5 @@
 require("dotenv").config();
+const { createHash } = require("node:crypto");
 
 const {
   Client,
@@ -128,7 +129,9 @@ client.on("interactionCreate", async (interaction) => {
     if (interaction.isChatInputCommand() && interaction.commandName === "ship") {
       const first = interaction.options.getUser("usuario1", true);
       const second = interaction.options.getUser("usuario2") || interaction.user;
-      const percentage = Math.floor(Math.random() * 101);
+      const pairKey = [first.id, second.id].sort().join(":");
+      const hash = createHash("sha256").update(pairKey).digest();
+      const percentage = hash.readUInt32BE(0) % 101;
       const filled = Math.round(percentage / 10);
       const bar = "💗".repeat(filled) + "🖤".repeat(10 - filled);
       let verdict;
@@ -150,7 +153,7 @@ client.on("interactionCreate", async (interaction) => {
       const embed = new EmbedBuilder()
         .setColor(0xF48FB1)
         .setTitle("💘 Calculadora de Ship")
-        .setDescription(`**${first.username}** + **${second.username}**\\n\\n${bar}\\n**Compatibilidade: ${percentage}%**\\n\\n${verdict}`)
+        .setDescription(`**${first.username}** + **${second.username}**\n\n${bar}\n**Compatibilidade: ${percentage}%**\n\n${verdict}`)
         .setFooter({ text: "Resultado aleatório, não levem a sério KKKK" });
 
       return interaction.reply({ embeds: [embed] });
