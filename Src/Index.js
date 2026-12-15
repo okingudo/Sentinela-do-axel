@@ -86,6 +86,32 @@ client.on("messageCreate", async (message) => {
 
   const [command] = message.content.trim().split(/\s+/);
 
+  if (command.toLowerCase() === ".lock" || command.toLowerCase() === ".unlock") {
+    if (!message.member.permissions.has(PermissionFlagsBits.ManageChannels)) {
+      return message.reply("❌ Você precisa da permissão **Gerenciar canais** para usar este comando.");
+    }
+
+    if (!message.channel.permissionOverwrites) {
+      return message.reply("❌ Não é possível bloquear este tipo de canal.");
+    }
+
+    const locking = command.toLowerCase() === ".lock";
+    try {
+      await message.channel.permissionOverwrites.edit(
+        message.guild.roles.everyone,
+        { SendMessages: locking ? false : null }
+      );
+      return message.reply(
+        locking
+          ? "🔒 Canal bloqueado! Membros sem permissão para enviar mensagens não poderão escrever aqui."
+          : "🔓 Canal desbloqueado! A permissão de enviar mensagens voltou ao padrão do servidor."
+      );
+    } catch (error) {
+      console.error(`Erro no comando ${command}:`, error);
+      return message.reply("❌ Não consegui alterar as permissões deste canal. Confira se tenho **Gerenciar canais**.");
+    }
+  }
+
   if (command.toLowerCase() === ".ship") {
     const mentionedUsers = [...message.mentions.users.values()];
     if (mentionedUsers.length < 1) {
