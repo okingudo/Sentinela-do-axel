@@ -96,14 +96,35 @@ client.on("messageCreate", async (message) => {
     }
 
     const locking = command.toLowerCase() === ".lock";
+    const limitRole = message.mentions.roles.first();
+
+    if (locking && message.content.trim().split(/\\s+/).length > 1 && !limitRole) {
+      return message.reply("❌ Não encontrei esse cargo. Use `.lock @cargo` ou apenas `.lock`.");
+    }
+
     try {
       await message.channel.permissionOverwrites.edit(
         message.guild.roles.everyone,
         { SendMessages: locking ? false : null }
       );
+
+      if (locking && limitRole) {
+        const higherRoles = message.guild.roles.cache.filter(
+          role => role.id !== message.guild.id && role.position > limitRole.position
+        );
+
+        for (const [, role] of higherRoles) {
+          await message.channel.permissionOverwrites.edit(role, { SendMessages: true });
+        }
+
+        return message.reply(
+          `🔒 Canal bloqueado até o cargo **${limitRole.name}**! Cargos acima dele podem continuar escrevendo.`
+        );
+      }
+
       return message.reply(
         locking
-          ? "🔒 Canal bloqueado! Membros sem permissão para enviar mensagens não poderão escrever aqui."
+          ? "🔒 Canal bloqueado para todos!"
           : "🔓 Canal desbloqueado! A permissão de enviar mensagens voltou ao padrão do servidor."
       );
     } catch (error) {
