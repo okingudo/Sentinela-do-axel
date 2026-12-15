@@ -88,28 +88,33 @@ client.on("messageCreate", async (message) => {
 
   const target = message.mentions.users.first();
   if (!target) {
-    return message.reply("💋 Marque alguém usando a menção do Discord (selecione a pessoa na lista). Exemplo: `.beijar @usuário`");
+    return message.reply("💋 Marque alguém usando a menção do Discord. Exemplo: `.beijar @usuário`");
   }
   if (target.id === message.author.id) {
     return message.reply("KKKK, beijo em si mesmo? Marque outra pessoa. 💀");
   }
 
   try {
-    const response = await fetch("https://nekos.best/api/v2/kiss", {
-      headers: { "User-Agent": "SentinelaDoAxel (https://github.com/okingudo/Sentinela-do-axel)" }
-    });
+    const response = await fetch("https://nekos.best/api/v2/kiss");
     if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
     const data = await response.json();
     const imageUrl = data.results?.[0]?.url;
     if (!imageUrl) throw new Error("A API não retornou uma imagem.");
 
+    const button = new ButtonBuilder()
+      .setCustomId(`kiss:reply:${message.author.id}:${target.id}:1:${Date.now()}`)
+      .setLabel("Retribuir beijo")
+      .setEmoji("💋")
+      .setStyle(ButtonStyle.Primary);
+    const row = new ActionRowBuilder().addComponents(button);
+
     const embed = new EmbedBuilder()
       .setColor(0xF48FB1)
-      .setDescription(`💋 **${message.author}** deu um beijo em **${target}**!`)
+      .setDescription(`💋 **${message.author}** deu um beijo em **${target}**!\n\n🔥 **Sequência: 1 beijo**`)
       .setImage(imageUrl)
-      .setFooter({ text: "Sentinela do Axel • Beijos em estilo anime" });
+      .setFooter({ text: "O beijo pode ser retribuído por até 5 minutos." });
 
-    await message.reply({ embeds: [embed] });
+    await message.reply({ embeds: [embed], components: [row] });
   } catch (error) {
     console.error("Erro no comando .beijar:", error);
     await message.reply("❌ Não consegui carregar uma imagem agora. Tente novamente daqui a pouco.");
@@ -119,6 +124,43 @@ client.on("messageCreate", async (message) => {
 client.on("interactionCreate", async (interaction) => {
   try {
     if (!interaction.isButton()) return;
+
+    if (interaction.customId.startsWith("kiss:reply:")) {
+      const [, , senderId, receiverId, countText, timestampText] = interaction.customId.split(":");
+      const count = Number(countText);
+      const startedAt = Number(timestampText);
+
+      if (interaction.user.id !== receiverId) {
+        return interaction.reply({ content: "Esse beijo é para a pessoa mencionada, não para você. 😅", ephemeral: true });
+      }
+      if (!Number.isFinite(startedAt) || Date.now() - startedAt > 5 * 60 * 1000) {
+        return interaction.reply({ content: "⏰ O prazo de 5 minutos para retribuir esse beijo acabou!", ephemeral: true });
+      }
+
+      await interaction.deferUpdate();
+      const response = await fetch("https://nekos.best/api/v2/kiss");
+      if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
+      const data = await response.json();
+      const imageUrl = data.results?.[0]?.url;
+      if (!imageUrl) throw new Error("A API não retornou uma imagem.");
+
+      const nextCount = count + 1;
+      const nextButton = new ButtonBuilder()
+        .setCustomId(`kiss:reply:${receiverId}:${senderId}:${nextCount}:${Date.now()}`)
+        .setLabel("Retribuir beijo")
+        .setEmoji("💋")
+        .setStyle(ButtonStyle.Primary);
+      const nextRow = new ActionRowBuilder().addComponents(nextButton);
+
+      const embed = new EmbedBuilder()
+        .setColor(0xF48FB1)
+        .setDescription(`💋 **<@${receiverId}>** retribuiu o beijo de **<@${senderId}>**!\n\n🔥 **Sequência: ${nextCount} ${nextCount === 1 ? "beijo" : "beijos"}**`)
+        .setImage(imageUrl)
+        .setFooter({ text: "Agora a outra pessoa pode retribuir em até 5 minutos." });
+
+      await interaction.message.edit({ embeds: [embed], components: [nextRow] });
+      return;
+    }
 
     if (interaction.customId === "sentinela:atualizar") {
       await interaction.deferReply({ ephemeral: true });
