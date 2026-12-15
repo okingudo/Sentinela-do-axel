@@ -12,7 +12,7 @@ const {
   Routes,
   SlashCommandBuilder
 } = require("discord.js");
-const { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, startWebServer } = require("./roblox");
+const { createLink, getLinkedAccount, syncDiscordRoles, startWebServer } = require("./roblox");
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
@@ -44,12 +44,7 @@ function createPanelPayload() {
       .setLabel("Como se verificar")
       .setEmoji("📹")
       .setStyle(ButtonStyle.Link)
-      .setURL(`https://discord.com/channels/${process.env.DISCORD_GUILD_ID}/1568747734717169785`),
-    new ButtonBuilder()
-      .setCustomId("sentinela:desvincular")
-      .setLabel("Desvincular conta")
-      .setEmoji("🔗")
-      .setStyle(ButtonStyle.Danger)
+      .setURL(`https://discord.com/channels/${process.env.DISCORD_GUILD_ID}/1568747734717169785`)
   );
 
   return { embeds: [embed], components: [row] };
@@ -109,49 +104,6 @@ client.on("interactionCreate", async (interaction) => {
       );
     }
 
-    if (interaction.customId === "sentinela:desvincular") {
-      const linkedUsername = await getLinkedAccount(interaction.user.id);
-      if (!linkedUsername) {
-        return interaction.reply({ content: "❌ Você não possui uma conta Roblox vinculada.", ephemeral: true });
-      }
-
-      return interaction.reply({
-        content: `⚠️ Tem certeza de que deseja desvincular a conta **${linkedUsername}**? Os cargos de patente sincronizados pelo Sentinela também serão removidos.`,
-        components: [
-          new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-              .setCustomId("sentinela:desvincular:confirmar")
-              .setLabel("Sim, desvincular")
-              .setStyle(ButtonStyle.Danger),
-            new ButtonBuilder()
-              .setCustomId("sentinela:desvincular:cancelar")
-              .setLabel("Cancelar")
-              .setStyle(ButtonStyle.Secondary)
-          )
-        ],
-        ephemeral: true
-      });
-    }
-
-    if (interaction.customId === "sentinela:desvincular:cancelar") {
-      return interaction.update({ content: "Desvinculação cancelada. Sua conta continua vinculada.", components: [] });
-    }
-
-    if (interaction.customId === "sentinela:desvincular:confirmar") {
-      await interaction.deferUpdate();
-      const guild = await client.guilds.fetch(process.env.DISCORD_GUILD_ID);
-      const result = await unlinkAccount(interaction.user.id, guild);
-
-      if (!result.ok) {
-        return interaction.editReply({ content: "❌ " + result.message, components: [] });
-      }
-
-      return interaction.editReply({
-        content: `✅ A conta Roblox **${result.username}** foi desvinculada e os cargos de patente sincronizados pelo Sentinela foram removidos.`,
-        components: []
-      });
-    }
-
     if (interaction.customId === "sentinela:verificar") {
       const required = [
         "ROBLOX_CLIENT_ID",
@@ -173,11 +125,11 @@ client.on("interactionCreate", async (interaction) => {
       const linkedUsername = await getLinkedAccount(interaction.user.id);
       const url = await createLink(interaction.user.id);
       const description = linkedUsername
-        ? `Abra o link e entre com a sua conta do Roblox. Os cargos e o apelido chegam **na hora**. Você já verificou como **${linkedUsername}**. Deseja trocar de conta? É só fazer de novo; a antiga sai sozinha.\n-# Este link é só seu, vale 15 minutos e funciona uma vez. Não mande para ninguém.`
-        : "Abra o link e entre com a sua conta do Roblox. Os cargos chegam **na hora**.\n-# Este link é só seu, vale 15 minutos e funciona uma vez. Não mande para ninguém.";
+        ? `Abra o link e entre com a sua conta do Roblox. Os cargos e o apelido chegam **na hora**. Você já verificou como **${linkedUsername}**. Deseja trocar de conta? É só fazer de novo; a antiga sai sozinha.\\n-# Este link é só seu, vale 15 minutos e funciona uma vez. Não mande para ninguém.`
+        : "Abra o link e entre com a sua conta do Roblox. Os cargos chegam **na hora**.\\n-# Este link é só seu, vale 15 minutos e funciona uma vez. Não mande para ninguém.";
 
       return interaction.editReply({
-        content: `# Sua verificação\n\n${description}`,
+        content: `# Sua verificação\\n\\n${description}`,
         components: [
           new ActionRowBuilder().addComponents(
             new ButtonBuilder()
