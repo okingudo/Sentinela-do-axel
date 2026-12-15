@@ -125,6 +125,36 @@ client.on("messageCreate", async (message) => {
 
 client.on("interactionCreate", async (interaction) => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === "beijar") {
+      const target = interaction.options.getUser("usuario", true);
+      if (target.id === interaction.user.id) {
+        return interaction.reply({ content: "KKKK, beijo em si mesmo? Marque outra pessoa. 💀", ephemeral: true });
+      }
+
+      await interaction.deferReply();
+      const response = await fetch("https://nekos.best/api/v2/kiss", {
+        headers: { "User-Agent": "SentinelaDoAxel (https://github.com/okingudo/Sentinela-do-axel)" }
+      });
+      if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
+      const data = await response.json();
+      const imageUrl = data.results?.[0]?.url;
+      if (!imageUrl) throw new Error("A API não retornou uma imagem.");
+
+      const button = new ButtonBuilder()
+        .setCustomId(`kiss:reply:${interaction.user.id}:${target.id}:1:${Date.now()}`)
+        .setLabel("Retribuir beijo")
+        .setEmoji("💋")
+        .setStyle(ButtonStyle.Primary);
+      const row = new ActionRowBuilder().addComponents(button);
+      const embed = new EmbedBuilder()
+        .setColor(0xF48FB1)
+        .setDescription(`💋 **${interaction.user}** deu um beijo em **${target}**!\\n\\n🔥 **Sequência: 1 beijo**`)
+        .setImage(imageUrl)
+        .setFooter({ text: "O beijo pode ser retribuído por até 5 minutos." });
+
+      return interaction.editReply({ embeds: [embed], components: [row] });
+    }
+
     if (!interaction.isButton()) return;
 
     if (interaction.customId.startsWith("kiss:reply:")) {
@@ -247,11 +277,22 @@ async function start() {
   }
 
   const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
+  const commands = [
+    new SlashCommandBuilder()
+      .setName("beijar")
+      .setDescription("Dê um beijo em alguém.")
+      .addUserOption(option =>
+        option.setName("usuario")
+          .setDescription("Pessoa que receberá o beijo")
+          .setRequired(true)
+      )
+  ];
+
   await rest.put(
     Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_GUILD_ID),
-    { body: [] }
+    { body: commands.map(command => command.toJSON()) }
   );
-  console.log("Comando /painel removido; o painel será publicado automaticamente.");
+  console.log("Comandos slash registrados: /beijar");
 
   startWebServer(client);
   await client.login(DISCORD_TOKEN);
