@@ -281,13 +281,10 @@ async function getEconomyBalance(discordUserId) {
 async function claimDaily(discordUserId) {
   await ensureDatabase();
 
-  // Weighted rewards: larger payouts are intentionally rarer.
-  const roll = crypto.randomInt(100);
-  const reward = roll < 50 ? 800
-    : roll < 75 ? 1000
-    : roll < 90 ? 1200
-    : roll < 98 ? 1500
-    : 2000;
+  // Random integer from 800 to 2000, with lower values more likely.
+  // Squaring a uniform roll biases the result toward the lower end.
+  const roll = crypto.randomInt(1_000_000) / 1_000_000;
+  const reward = 800 + Math.floor(1200 * (1 - Math.sqrt(1 - roll)));
 
   const result = await pool.query(
     `INSERT INTO economy_accounts (discord_user_id, balance, daily_claimed_at)
