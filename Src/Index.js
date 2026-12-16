@@ -123,7 +123,7 @@ client.on("messageCreate", async (message) => {
           await message.channel.permissionOverwrites.edit(role, { ViewChannel: true });
         }
         return message.reply(
-          `🙈 Canal ocultado até o cargo **${limitRole.name}**! Cargos acima dele ainda podem visualizar.`
+          `Canal ocultado até **${limitRole.name}**! Cargos acima dele ainda podem visualizar.`
         );
       }
 
@@ -133,8 +133,8 @@ client.on("messageCreate", async (message) => {
 
       return message.reply(
         hiding
-          ? "🙈 Canal ocultado para todos!"
-          : "👁️ Canal visível novamente! A permissão voltou ao padrão do servidor."
+          ? "Canal ocultado para todos!"
+          : "Canal visível novamente!"
       );
     } catch (error) {
       console.error(`Erro no comando ${command}:`, error);
@@ -349,7 +349,7 @@ client.on("interactionCreate", async (interaction) => {
       }
 
       return interaction.editReply({
-        content: hiding ? "🙈 Canal ocultado para todos!" : "👁️ Canal visível novamente!"
+        content: hiding ? "Canal ocultado para todos!" : "Canal visível novamente!"
       });
     }
 
