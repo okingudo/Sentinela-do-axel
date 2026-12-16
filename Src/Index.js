@@ -72,6 +72,28 @@ async function publishOrUpdatePanel() {
   }
 }
 
+async function clearRecentMessages(channel, amount, beforeMessageId = null) {
+  const selected = [];
+  let before = beforeMessageId;
+  while (selected.length < amount) {
+    const batch = await channel.messages.fetch({
+      limit: Math.min(100, amount - selected.length),
+      ...(before ? { before } : {})
+    });
+    if (batch.size === 0) break;
+    selected.push(...batch.values());
+    before = batch.last().id;
+  }
+  const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+  const recent = selected.filter(message => message.createdTimestamp > cutoff);
+  let deleted = 0;
+  for (let i = 0; i < recent.length; i += 100) {
+    const result = await channel.bulkDelete(recent.slice(i, i + 100), true);
+    deleted += result.size;
+  }
+  return { deleted, skipped: selected.length - deleted };
+}
+
 client.once("clientReady", async () => {
   console.log(`Sentinela iniciado como ${client.user.tag}`);
   try {
@@ -85,6 +107,23 @@ client.on("messageCreate", async (message) => {
   if (message.author.bot || !message.guild || !message.content.startsWith(".")) return;
 
   const [command] = message.content.trim().split(/\s+/);
+
+  if (command.toLowerCase() === ".limpar") {
+    if (!message.member.permissions.has(PermissionFlagsBits.ManageMessages)) {
+      return message.reply("❌ Você precisa da permissão **Gerenciar mensagens** para usar este comando.");
+    }
+    const amount = Number(message.content.trim().split(/\s+/)[1]);
+    if (!Number.isInteger(amount) || amount < 1 || amount > 1000) {
+      return message.reply("❌ Use `.limpar quantidade`, escolhendo um número entre **1 e 1000**.");
+    }
+    try {
+      const result = await clearRecentMessages(message.channel, amount, message.id);
+      return message.reply(`🧹 **Limpeza concluída!** ${result.deleted} mensagem(ns) apagada(s).${result.skipped ? ` ${result.skipped} antiga(s) não puderam ser apagadas (mais de 14 dias).` : ""}`);
+    } catch (error) {
+      console.error("Erro no comando .limpar:", error);
+      return message.reply("❌ Não consegui limpar as mensagens. Confira minhas permissões **Gerenciar mensagens** e **Ler histórico de mensagens**.");
+    }
+  }
 
   if (command.toLowerCase() === ".hide" || command.toLowerCase() === ".unhide") {
     if (!message.member.permissions.has(PermissionFlagsBits.ManageChannels)) {
@@ -310,6 +349,21 @@ client.on("messageCreate", async (message) => {
 
 client.on("interactionCreate", async (interaction) => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === "limpar") {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) {
+        return interaction.reply({ content: "❌ Você precisa da permissão **Gerenciar mensagens**.", ephemeral: true });
+      }
+      await interaction.deferReply({ ephemeral: true });
+      try {
+        const amount = interaction.options.getInteger("quantidade", true);
+        const result = await clearRecentMessages(interaction.channel, amount);
+        return interaction.editReply(`🧹 **Limpeza concluída!** ${result.deleted} mensagem(ns) apagada(s).${result.skipped ? ` ${result.skipped} antiga(s) não puderam ser apagadas (mais de 14 dias).` : ""}`);
+      } catch (error) {
+        console.error("Erro no comando /limpar:", error);
+        return interaction.editReply("❌ Não consegui limpar as mensagens. Confira minhas permissões **Gerenciar mensagens** e **Ler histórico de mensagens**.");
+      }
+    }
+
     if (interaction.isChatInputCommand() && ["hide", "unhide"].includes(interaction.commandName)) {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
         return interaction.editReply({ content: "❌ Você precisa da permissão **Gerenciar canais**.", ephemeral: true });
@@ -643,6 +697,17 @@ async function start() {
 
   const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
   const commands = [
+    new SlashCommandBuilder()
+      .setName("limpar")
+      .setDescription("Apaga uma quantidade de mensagens recentes do canal.")
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageMessages)
+      .addIntegerOption(option =>
+        option.setName("quantidade")
+          .setDescription("Quantidade de mensagens a apagar (1 a 1000).")
+          .setMinValue(1)
+          .setMaxValue(1000)
+          .setRequired(true)
+      ),
     new SlashCommandBuilder()
       .setName("hide")
       .setDescription("Oculta o canal, opcionalmente até um cargo.")
