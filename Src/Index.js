@@ -72,16 +72,18 @@ async function publishOrUpdatePanel() {
   }
 }
 
-async function clearRecentMessages(channel, amount, beforeMessageId = null) {
+async function clearRecentMessages(channel, amount, beforeMessageId = null, targetUserId = null) {
   const selected = [];
   let before = beforeMessageId;
   while (selected.length < amount) {
     const batch = await channel.messages.fetch({
-      limit: Math.min(100, amount - selected.length),
+      limit: 100,
       ...(before ? { before } : {})
     });
     if (batch.size === 0) break;
-    selected.push(...batch.values());
+    const messages = [...batch.values()];
+    selected.push(...messages.filter(message => !targetUserId || message.author.id === targetUserId)
+      .slice(0, amount - selected.length));
     before = batch.last().id;
   }
   const cutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
@@ -112,12 +114,14 @@ client.on("messageCreate", async (message) => {
     if (!message.member.permissions.has(PermissionFlagsBits.ManageMessages)) {
       return message.reply("❌ Você precisa da permissão **Gerenciar mensagens** para usar este comando.");
     }
-    const amount = Number(message.content.trim().split(/\s+/)[1]);
-    if (!Number.isInteger(amount) || amount < 1 || amount > 1000) {
-      return message.reply("❌ Use `.limpar quantidade`, escolhendo um número entre **1 e 1000**.");
+    const args = message.content.trim().split(/\s+/);
+    const amount = Number(args[1]);
+    const targetUser = message.mentions.users.first() || null;
+    if (!Number.isInteger(amount) || amount < 1 || amount > 1000 || (args.length > 2 && !targetUser)) {
+      return message.reply("❌ Use `.limpar quantidade @usuário` ou `.limpar quantidade`. A quantidade deve ser entre **1 e 1000**.");
     }
     try {
-      const result = await clearRecentMessages(message.channel, amount, message.id);
+      const result = await clearRecentMessages(message.channel, amount, message.id, targetUser?.id || null);
       return message.reply(`🧹 **Limpeza concluída!** ${result.deleted} mensagem(ns) apagada(s).${result.skipped ? ` ${result.skipped} antiga(s) não puderam ser apagadas (mais de 14 dias).` : ""}`);
     } catch (error) {
       console.error("Erro no comando .limpar:", error);
@@ -356,7 +360,8 @@ client.on("interactionCreate", async (interaction) => {
       await interaction.deferReply({ ephemeral: true });
       try {
         const amount = interaction.options.getInteger("quantidade", true);
-        const result = await clearRecentMessages(interaction.channel, amount);
+        const targetUser = interaction.options.getUser("usuario");
+        const result = await clearRecentMessages(interaction.channel, amount, null, targetUser?.id || null);
         return interaction.editReply(`🧹 **Limpeza concluída!** ${result.deleted} mensagem(ns) apagada(s).${result.skipped ? ` ${result.skipped} antiga(s) não puderam ser apagadas (mais de 14 dias).` : ""}`);
       } catch (error) {
         console.error("Erro no comando /limpar:", error);
@@ -707,6 +712,11 @@ async function start() {
           .setMinValue(1)
           .setMaxValue(1000)
           .setRequired(true)
+      )
+      .addUserOption(option =>
+        option.setName("usuario")
+          .setDescription("Apagar somente mensagens deste usuário (opcional).")
+          .setRequired(false)
       ),
     new SlashCommandBuilder()
       .setName("hide")
