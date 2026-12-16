@@ -340,7 +340,7 @@ client.on("interactionCreate", async (interaction) => {
           await interaction.channel.permissionOverwrites.edit(role, { ViewChannel: true });
         }
         return interaction.editReply({
-          content: `🙈 Canal ocultado até **${limitRole.name}**! Cargos acima dele ainda podem visualizar.`
+          content: `Canal ocultado até **${limitRole.name}**! Cargos acima dele ainda podem visualizar.`
         });
       }
 
