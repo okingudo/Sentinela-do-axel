@@ -107,6 +107,14 @@ client.on("messageCreate", async (message) => {
         { ViewChannel: hiding ? false : null }
       );
 
+      // Keep the bot able to read the channel and process .unhide later.
+      if (hiding) {
+        await message.channel.permissionOverwrites.edit(client.user.id, {
+          ViewChannel: true,
+          SendMessages: true
+        });
+      }
+
       if (hiding && limitRole) {
         const higherRoles = message.guild.roles.cache.filter(
           role => role.id !== message.guild.id && role.position > limitRole.position
@@ -117,6 +125,10 @@ client.on("messageCreate", async (message) => {
         return message.reply(
           `🙈 Canal ocultado até o cargo **${limitRole.name}**! Cargos acima dele ainda podem visualizar.`
         );
+      }
+
+      if (!hiding) {
+        await message.channel.permissionOverwrites.delete(client.user.id).catch(() => {});
       }
 
       return message.reply(
@@ -310,6 +322,14 @@ client.on("interactionCreate", async (interaction) => {
         { ViewChannel: hiding ? false : null }
       );
 
+      // Keep the bot able to process /unhide while the channel is hidden.
+      if (hiding) {
+        await interaction.channel.permissionOverwrites.edit(interaction.client.user.id, {
+          ViewChannel: true,
+          SendMessages: true
+        });
+      }
+
       if (hiding && limitRole) {
         const higherRoles = interaction.guild.roles.cache.filter(
           role => role.id !== interaction.guild.id && role.position > limitRole.position
@@ -320,6 +340,10 @@ client.on("interactionCreate", async (interaction) => {
         return interaction.reply({
           content: `🙈 Canal ocultado até **${limitRole.name}**! Cargos acima dele ainda podem visualizar.`
         });
+      }
+
+      if (!hiding) {
+        await interaction.channel.permissionOverwrites.delete(interaction.client.user.id).catch(() => {});
       }
 
       return interaction.reply({
