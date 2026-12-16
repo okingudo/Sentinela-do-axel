@@ -13,7 +13,7 @@ const {
   Routes,
   SlashCommandBuilder
 } = require("discord.js");
-const { createLink, getLinkedAccount, syncDiscordRoles, startWebServer } = require("./roblox");
+const { createLink, getLinkedAccount, syncDiscordRoles, getEconomyBalance, claimDaily, startWebServer } = require("./roblox");
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
@@ -109,6 +109,32 @@ client.on("messageCreate", async (message) => {
   if (message.author.bot || !message.guild || !message.content.startsWith(".")) return;
 
   const [command] = message.content.trim().split(/\s+/);
+
+  if (command.toLowerCase() === ".saldo") {
+    try {
+      const balance = await getEconomyBalance(message.author.id);
+      return message.reply(`💰 **Carteira de ${message.author.username}**\\n\\n⛁ **${balance.toLocaleString("pt-BR")} AXC**`);
+    } catch (error) {
+      console.error("Erro no comando .saldo:", error);
+      return message.reply("❌ Não consegui consultar seu saldo agora.");
+    }
+  }
+
+  if (command.toLowerCase() === ".daily") {
+    try {
+      const result = await claimDaily(message.author.id, 100);
+      if (result.claimed) {
+        return message.reply(`🎁 Você recebeu **⛁ 100 AXC**!
+💰 Saldo atual: **${result.balance.toLocaleString("pt-BR")} AXC**`);
+      }
+      const hours = Math.floor(result.remainingMs / 3600000);
+      const minutes = Math.ceil((result.remainingMs % 3600000) / 60000);
+      return message.reply(`⏳ Você já resgatou seu daily! Volte em **${hours}h ${minutes}min**.`);
+    } catch (error) {
+      console.error("Erro no comando .daily:", error);
+      return message.reply("❌ Não consegui entregar sua recompensa agora.");
+    }
+  }
 
   if (command.toLowerCase() === ".limpar") {
     if (!message.member.permissions.has(PermissionFlagsBits.ManageMessages)) {
@@ -353,6 +379,24 @@ client.on("messageCreate", async (message) => {
 
 client.on("interactionCreate", async (interaction) => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === "saldo") {
+      await interaction.deferReply({ ephemeral: true });
+      const balance = await getEconomyBalance(interaction.user.id);
+      return interaction.editReply(`💰 **Sua carteira**\\n\\n⛁ **${balance.toLocaleString("pt-BR")} AXC**`);
+    }
+
+    if (interaction.isChatInputCommand() && interaction.commandName === "daily") {
+      await interaction.deferReply();
+      const result = await claimDaily(interaction.user.id, 100);
+      if (result.claimed) {
+        return interaction.editReply(`🎁 Você recebeu **⛁ 100 AXC**!
+💰 Saldo atual: **${result.balance.toLocaleString("pt-BR")} AXC**`);
+      }
+      const hours = Math.floor(result.remainingMs / 3600000);
+      const minutes = Math.ceil((result.remainingMs % 3600000) / 60000);
+      return interaction.editReply(`⏳ Você já resgatou seu daily! Volte em **${hours}h ${minutes}min**.`);
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "limpar") {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageMessages)) {
         return interaction.reply({ content: "❌ Você precisa da permissão **Gerenciar mensagens**.", ephemeral: true });
@@ -702,6 +746,12 @@ async function start() {
 
   const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
   const commands = [
+    new SlashCommandBuilder()
+      .setName("saldo")
+      .setDescription("Veja seu saldo de Axecoins."),
+    new SlashCommandBuilder()
+      .setName("daily")
+      .setDescription("Resgate sua recompensa diária de Axecoins."),
     new SlashCommandBuilder()
       .setName("limpar")
       .setDescription("Apaga uma quantidade de mensagens recentes do canal.")
