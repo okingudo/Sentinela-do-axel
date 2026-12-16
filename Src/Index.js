@@ -86,6 +86,50 @@ client.on("messageCreate", async (message) => {
 
   const [command] = message.content.trim().split(/\s+/);
 
+  if (command.toLowerCase() === ".hide" || command.toLowerCase() === ".unhide") {
+    if (!message.member.permissions.has(PermissionFlagsBits.ManageChannels)) {
+      return message.reply("❌ Você precisa da permissão **Gerenciar canais** para usar este comando.");
+    }
+    if (!message.channel.permissionOverwrites) {
+      return message.reply("❌ Não é possível alterar a visibilidade deste tipo de canal.");
+    }
+
+    const hiding = command.toLowerCase() === ".hide";
+    const limitRole = message.mentions.roles.first();
+    const hasExtraArgument = message.content.trim().split(/\s+/).length > 1;
+    if (hiding && hasExtraArgument && !limitRole) {
+      return message.reply("❌ Não encontrei esse cargo. Use `.hide @cargo` ou apenas `.hide`.");
+    }
+
+    try {
+      await message.channel.permissionOverwrites.edit(
+        message.guild.roles.everyone,
+        { ViewChannel: hiding ? false : null }
+      );
+
+      if (hiding && limitRole) {
+        const higherRoles = message.guild.roles.cache.filter(
+          role => role.id !== message.guild.id && role.position > limitRole.position
+        );
+        for (const [, role] of higherRoles) {
+          await message.channel.permissionOverwrites.edit(role, { ViewChannel: true });
+        }
+        return message.reply(
+          `🙈 Canal ocultado até o cargo **${limitRole.name}**! Cargos acima dele ainda podem visualizar.`
+        );
+      }
+
+      return message.reply(
+        hiding
+          ? "🙈 Canal ocultado para todos!"
+          : "👁️ Canal visível novamente! A permissão voltou ao padrão do servidor."
+      );
+    } catch (error) {
+      console.error(`Erro no comando ${command}:`, error);
+      return message.reply("❌ Não consegui alterar a visibilidade deste canal. Confira se tenho **Gerenciar canais**.");
+    }
+  }
+
   if (command.toLowerCase() === ".lock" || command.toLowerCase() === ".unlock") {
     if (!message.member.permissions.has(PermissionFlagsBits.ManageChannels)) {
       return message.reply("❌ Você precisa da permissão **Gerenciar canais** para usar este comando.");
@@ -254,6 +298,35 @@ client.on("messageCreate", async (message) => {
 
 client.on("interactionCreate", async (interaction) => {
   try {
+    if (interaction.isChatInputCommand() && ["hide", "unhide"].includes(interaction.commandName)) {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+        return interaction.reply({ content: "❌ Você precisa da permissão **Gerenciar canais**.", ephemeral: true });
+      }
+
+      const hiding = interaction.commandName === "hide";
+      const limitRole = interaction.options.getRole("cargo");
+      await interaction.channel.permissionOverwrites.edit(
+        interaction.guild.roles.everyone,
+        { ViewChannel: hiding ? false : null }
+      );
+
+      if (hiding && limitRole) {
+        const higherRoles = interaction.guild.roles.cache.filter(
+          role => role.id !== interaction.guild.id && role.position > limitRole.position
+        );
+        for (const [, role] of higherRoles) {
+          await interaction.channel.permissionOverwrites.edit(role, { ViewChannel: true });
+        }
+        return interaction.reply({
+          content: `🙈 Canal ocultado até **${limitRole.name}**! Cargos acima dele ainda podem visualizar.`
+        });
+      }
+
+      return interaction.reply({
+        content: hiding ? "🙈 Canal ocultado para todos!" : "👁️ Canal visível novamente!"
+      });
+    }
+
     if (interaction.isChatInputCommand() && ["lock", "unlock"].includes(interaction.commandName)) {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
         return interaction.reply({ content: "❌ Você precisa da permissão **Gerenciar canais**.", ephemeral: true });
@@ -544,6 +617,19 @@ async function start() {
 
   const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
   const commands = [
+    new SlashCommandBuilder()
+      .setName("hide")
+      .setDescription("Oculta o canal, opcionalmente até um cargo.")
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels)
+      .addRoleOption(option =>
+        option.setName("cargo")
+          .setDescription("Cargo limite; cargos acima dele poderão visualizar.")
+          .setRequired(false)
+      ),
+    new SlashCommandBuilder()
+      .setName("unhide")
+      .setDescription("Deixa o canal visível novamente.")
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
     new SlashCommandBuilder()
       .setName("lock")
       .setDescription("Bloqueia o canal, opcionalmente até um cargo.")
