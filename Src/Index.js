@@ -312,8 +312,10 @@ client.on("interactionCreate", async (interaction) => {
   try {
     if (interaction.isChatInputCommand() && ["hide", "unhide"].includes(interaction.commandName)) {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) {
-        return interaction.reply({ content: "❌ Você precisa da permissão **Gerenciar canais**.", ephemeral: true });
+        return interaction.editReply({ content: "❌ Você precisa da permissão **Gerenciar canais**.", ephemeral: true });
       }
+
+      await interaction.deferReply();
 
       const hiding = interaction.commandName === "hide";
       const limitRole = interaction.options.getRole("cargo");
@@ -337,7 +339,7 @@ client.on("interactionCreate", async (interaction) => {
         for (const [, role] of higherRoles) {
           await interaction.channel.permissionOverwrites.edit(role, { ViewChannel: true });
         }
-        return interaction.reply({
+        return interaction.editReply({
           content: `🙈 Canal ocultado até **${limitRole.name}**! Cargos acima dele ainda podem visualizar.`
         });
       }
@@ -346,7 +348,7 @@ client.on("interactionCreate", async (interaction) => {
         await interaction.channel.permissionOverwrites.delete(interaction.client.user.id).catch(() => {});
       }
 
-      return interaction.reply({
+      return interaction.editReply({
         content: hiding ? "🙈 Canal ocultado para todos!" : "👁️ Canal visível novamente!"
       });
     }
