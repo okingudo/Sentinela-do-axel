@@ -122,9 +122,9 @@ client.on("messageCreate", async (message) => {
 
   if (command.toLowerCase() === ".daily") {
     try {
-      const result = await claimDaily(message.author.id, 100);
+      const result = await claimDaily(message.author.id);
       if (result.claimed) {
-        return message.reply(`🎁 Você recebeu **⛁ 100 AXC**!
+        return message.reply(`🎁 Você recebeu **⛁ ${result.reward.toLocaleString("pt-BR")} AXC**!
 💰 Saldo atual: **${result.balance.toLocaleString("pt-BR")} AXC**`);
       }
       const hours = Math.floor(result.remainingMs / 3600000);
@@ -387,9 +387,9 @@ client.on("interactionCreate", async (interaction) => {
 
     if (interaction.isChatInputCommand() && interaction.commandName === "daily") {
       await interaction.deferReply();
-      const result = await claimDaily(interaction.user.id, 100);
+      const result = await claimDaily(interaction.user.id);
       if (result.claimed) {
-        return interaction.editReply(`🎁 Você recebeu **⛁ 100 AXC**!
+        return interaction.editReply(`🎁 Você recebeu **⛁ ${result.reward.toLocaleString("pt-BR")} AXC**!
 💰 Saldo atual: **${result.balance.toLocaleString("pt-BR")} AXC**`);
       }
       const hours = Math.floor(result.remainingMs / 3600000);
