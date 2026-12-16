@@ -141,6 +141,9 @@ client.on("messageCreate", async (message) => {
 
     const first = mentionedUsers[0];
     const second = mentionedUsers[1] || message.author;
+    if (first.id === client.user.id || second.id === client.user.id) {
+      return message.reply("👀 Opa! Temos um novo casal na área?\nEu prefiro ficar solteiro, não estou preparado para um relacionamento agora.");
+    }
     const pairKey = [first.id, second.id].sort().join(":");
     const hash = createHash("sha256").update(pairKey).digest();
     const percentage = hash.readUInt32BE(0) % 101;
@@ -216,6 +219,9 @@ client.on("messageCreate", async (message) => {
   if (target.id === message.author.id) {
     return message.reply("KKKK, beijo em si mesmo? Marque outra pessoa. 💀");
   }
+  if (target.id === client.user.id) {
+    return message.reply("Eita! 😳 Estão tentando conquistar o Sentinela?\nCalma aí, eu prefiro ser só seu amigo mesmo.");
+  }
 
   try {
     const response = await fetch("https://nekos.best/api/v2/kiss", {
@@ -280,6 +286,9 @@ client.on("interactionCreate", async (interaction) => {
     if (interaction.isChatInputCommand() && interaction.commandName === "ship") {
       const first = interaction.options.getUser("usuario1", true);
       const second = interaction.options.getUser("usuario2") || interaction.user;
+      if (first.id === interaction.client.user.id || second.id === interaction.client.user.id) {
+        return interaction.reply({ content: "👀 Opa! Temos um novo casal na área?\nEu prefiro ficar solteiro, não estou preparado para um relacionamento agora." });
+      }
       const pairKey = [first.id, second.id].sort().join(":");
       const hash = createHash("sha256").update(pairKey).digest();
       const percentage = hash.readUInt32BE(0) % 101;
@@ -343,6 +352,9 @@ client.on("interactionCreate", async (interaction) => {
       const target = interaction.options.getUser("usuario", true);
       if (target.id === interaction.user.id) {
         return interaction.reply({ content: "KKKK, beijo em si mesmo? Marque outra pessoa. 💀", ephemeral: true });
+      }
+      if (target.id === interaction.client.user.id) {
+        return interaction.reply({ content: "Eita! 😳 Estão tentando conquistar o Sentinela?\nCalma aí, eu prefiro ser só seu amigo mesmo." });
       }
 
       await interaction.deferReply();
