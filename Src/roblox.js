@@ -278,8 +278,17 @@ async function getEconomyBalance(discordUserId) {
   return Number(result.rows[0]?.balance || 0);
 }
 
-async function claimDaily(discordUserId, reward = 100) {
+async function claimDaily(discordUserId) {
   await ensureDatabase();
+
+  // Weighted rewards: larger payouts are intentionally rarer.
+  const roll = crypto.randomInt(100);
+  const reward = roll < 50 ? 800
+    : roll < 75 ? 1000
+    : roll < 90 ? 1200
+    : roll < 98 ? 1500
+    : 2000;
+
   const result = await pool.query(
     `INSERT INTO economy_accounts (discord_user_id, balance, daily_claimed_at)
      VALUES ($1, $2, NOW())
@@ -287,20 +296,34 @@ async function claimDaily(discordUserId, reward = 100) {
        SET balance = economy_accounts.balance + EXCLUDED.balance,
            daily_claimed_at = NOW()
        WHERE economy_accounts.daily_claimed_at IS NULL
-          OR economy_accounts.daily_claimed_at <= NOW() - INTERVAL '24 hours'
+          OR (economy_accounts.daily_claimed_at AT TIME ZONE 'America/Fortaleza')::date
+             < (NOW() AT TIME ZONE 'America/Fortaleza')::date
      RETURNING balance, daily_claimed_at`,
     [discordUserId, reward]
   );
+
   if (result.rowCount) {
-    return { claimed: true, balance: Number(result.rows[0].balance), claimedAt: result.rows[0].daily_claimed_at };
+    return {
+      claimed: true,
+      reward,
+      balance: Number(result.rows[0].balance),
+      claimedAt: result.rows[0].daily_claimed_at
+    };
   }
+
   const current = await pool.query(
-    "SELECT balance, daily_claimed_at FROM economy_accounts WHERE discord_user_id = $1",
+    `SELECT balance,
+            ((date_trunc('day', NOW() AT TIME ZONE 'America/Fortaleza') + INTERVAL '1 day')
+              AT TIME ZONE 'America/Fortaleza') AS next_reset
+     FROM economy_accounts WHERE discord_user_id = $1`,
     [discordUserId]
   );
-  const claimedAt = current.rows[0].daily_claimed_at;
-  const remainingMs = Math.max(0, new Date(claimedAt).getTime() + 24 * 60 * 60 * 1000 - Date.now());
-  return { claimed: false, balance: Number(current.rows[0].balance), remainingMs };
+  const remainingMs = Math.max(0, new Date(current.rows[0].next_reset).getTime() - Date.now());
+  return {
+    claimed: false,
+    balance: Number(current.rows[0].balance),
+    remainingMs
+  };
 }
 
 module.exports = { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, getEconomyBalance, claimDaily, startWebServer };
