@@ -113,7 +113,7 @@ client.on("messageCreate", async (message) => {
   if (command.toLowerCase() === ".saldo") {
     try {
       const balance = await getEconomyBalance(message.author.id);
-      return message.reply(`💰 **Carteira de ${message.author.username}**\\n\\n⛁ **${balance.toLocaleString("pt-BR")} AXC**`);
+      return message.reply(`💰 **Carteira de ${message.author.username}**\n\n⛁ **${balance.toLocaleString("pt-BR")} AXC**`);
     } catch (error) {
       console.error("Erro no comando .saldo:", error);
       return message.reply("❌ Não consegui consultar seu saldo agora.");
@@ -382,7 +382,7 @@ client.on("interactionCreate", async (interaction) => {
     if (interaction.isChatInputCommand() && interaction.commandName === "saldo") {
       await interaction.deferReply({ ephemeral: true });
       const balance = await getEconomyBalance(interaction.user.id);
-      return interaction.editReply(`💰 **Sua carteira**\\n\\n⛁ **${balance.toLocaleString("pt-BR")} AXC**`);
+      return interaction.editReply(`💰 **Sua carteira**\n\n⛁ **${balance.toLocaleString("pt-BR")} AXC**`);
     }
 
     if (interaction.isChatInputCommand() && interaction.commandName === "daily") {
