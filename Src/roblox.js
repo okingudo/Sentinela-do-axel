@@ -31,6 +31,14 @@ async function ensureDatabase() {
       expires_at TIMESTAMPTZ NOT NULL
     )
   `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS economy_accounts (
+      discord_user_id TEXT PRIMARY KEY,
+      balance BIGINT NOT NULL DEFAULT 0 CHECK (balance >= 0),
+      daily_claimed_at TIMESTAMPTZ
+    )
+  `);
 }
 
 async function getLinkedAccount(discordUserId) {
@@ -256,4 +264,43 @@ function startWebServer(client) {
   app.listen(port, () => console.log(`Servidor OAuth ativo na porta ${port}`));
 }
 
-module.exports = { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, startWebServer };
+
+async function getEconomyBalance(discordUserId) {
+  await ensureDatabase();
+  await pool.query(
+    "INSERT INTO economy_accounts (discord_user_id) VALUES ($1) ON CONFLICT (discord_user_id) DO NOTHING",
+    [discordUserId]
+  );
+  const result = await pool.query(
+    "SELECT balance FROM economy_accounts WHERE discord_user_id = $1",
+    [discordUserId]
+  );
+  return Number(result.rows[0]?.balance || 0);
+}
+
+async function claimDaily(discordUserId, reward = 100) {
+  await ensureDatabase();
+  const result = await pool.query(
+    `INSERT INTO economy_accounts (discord_user_id, balance, daily_claimed_at)
+     VALUES ($1, $2, NOW())
+     ON CONFLICT (discord_user_id) DO UPDATE
+       SET balance = economy_accounts.balance + EXCLUDED.balance,
+           daily_claimed_at = NOW()
+       WHERE economy_accounts.daily_claimed_at IS NULL
+          OR economy_accounts.daily_claimed_at <= NOW() - INTERVAL '24 hours'
+     RETURNING balance, daily_claimed_at`,
+    [discordUserId, reward]
+  );
+  if (result.rowCount) {
+    return { claimed: true, balance: Number(result.rows[0].balance), claimedAt: result.rows[0].daily_claimed_at };
+  }
+  const current = await pool.query(
+    "SELECT balance, daily_claimed_at FROM economy_accounts WHERE discord_user_id = $1",
+    [discordUserId]
+  );
+  const claimedAt = current.rows[0].daily_claimed_at;
+  const remainingMs = Math.max(0, new Date(claimedAt).getTime() + 24 * 60 * 60 * 1000 - Date.now());
+  return { claimed: false, balance: Number(current.rows[0].balance), remainingMs };
+}
+
+module.exports = { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, getEconomyBalance, claimDaily, startWebServer };
