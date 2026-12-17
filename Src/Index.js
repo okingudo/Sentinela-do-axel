@@ -141,7 +141,7 @@ client.on("messageReactionAdd", async (reaction, user) => {
   }
 });
 
-const PANEL_CHANNEL_ID = "1567587626905505812";
+const PANEL_CHANNEL_ID = "1583151776872538142";
 
 function createPanelPayload() {
   const embed = new EmbedBuilder()
@@ -163,11 +163,6 @@ function createPanelPayload() {
       .setLabel("Atualizar patente")
       .setEmoji("🔄")
       .setStyle(ButtonStyle.Primary),
-    new ButtonBuilder()
-      .setLabel("Como se verificar")
-      .setEmoji("📹")
-      .setStyle(ButtonStyle.Link)
-      .setURL(`https://discord.com/channels/${process.env.DISCORD_GUILD_ID}/1568747734717169785`)
   );
 
   return { embeds: [embed], components: [row] };
