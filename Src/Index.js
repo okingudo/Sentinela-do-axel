@@ -32,7 +32,7 @@ async function showMissions(userId) {
     return `${value >= m.goal ? "✅" : "▫️"} **${m.name}**\n   ${amount} • ⛁ ${m.reward.toLocaleString("pt-BR")} AXC`;
   });
   const embed = new EmbedBuilder().setColor(0xC9A227).setTitle("🎯 Suas missões diárias")
-    .setDescription(lines.join("\\n\\n"))
+    .setDescription(lines.join("\n\n"))
     .setFooter({ text: `Atualiza à meia-noite • ${completed.length}/3 concluídas` });
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("mission:claim").setLabel("Resgatar recompensas").setEmoji("🎁")
