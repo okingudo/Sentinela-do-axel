@@ -333,4 +333,108 @@ async function claimDaily(discordUserId) {
   };
 }
 
-module.exports = { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, getEconomyBalance, claimDaily, startWebServer };
+
+function getFortalezaDate() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Fortaleza",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date());
+}
+
+async function getDailyMissions(discordUserId, catalog) {
+  await ensureDatabase();
+  const date = getFortalezaDate();
+  const current = await pool.query(
+    "SELECT missions, progress, claimed FROM mission_daily WHERE discord_user_id = $1 AND mission_date = $2",
+    [discordUserId, date]
+  );
+  if (current.rowCount) return { ...current.rows[0], date };
+
+  const shuffled = [...catalog];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const missions = shuffled.slice(0, 3);
+  const created = await pool.query(
+    `INSERT INTO mission_daily (discord_user_id, mission_date, missions)
+     VALUES ($1, $2, $3::jsonb)
+     ON CONFLICT (discord_user_id, mission_date) DO NOTHING
+     RETURNING missions, progress, claimed`,
+    [discordUserId, date, JSON.stringify(missions)]
+  );
+  if (created.rowCount) return { ...created.rows[0], date };
+  const retry = await pool.query(
+    "SELECT missions, progress, claimed FROM mission_daily WHERE discord_user_id = $1 AND mission_date = $2",
+    [discordUserId, date]
+  );
+  return { ...retry.rows[0], date };
+}
+
+async function addMissionProgress(discordUserId, missionId, amount = 1) {
+  await ensureDatabase();
+  const date = getFortalezaDate();
+  await pool.query(
+    `UPDATE mission_daily
+     SET progress = jsonb_set(
+       progress,
+       ARRAY[$3::text],
+       to_jsonb(COALESCE((progress->>$3)::integer, 0) + $4),
+       true
+     )
+     WHERE discord_user_id = $1 AND mission_date = $2 AND claimed = FALSE
+       AND missions @> $5::jsonb`,
+    [discordUserId, date, missionId, amount, JSON.stringify([{ id: missionId }])]
+  );
+}
+
+async function claimMissionRewards(discordUserId) {
+  await ensureDatabase();
+  const date = getFortalezaDate();
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      "SELECT missions, progress, claimed FROM mission_daily WHERE discord_user_id = $1 AND mission_date = $2 FOR UPDATE",
+      [discordUserId, date]
+    );
+    if (!result.rowCount) {
+      await client.query("ROLLBACK");
+      return { ok: false, reason: "missing" };
+    }
+    const row = result.rows[0];
+    if (row.claimed) {
+      await client.query("ROLLBACK");
+      return { ok: false, reason: "claimed" };
+    }
+    const completed = row.missions.filter(m => (Number(row.progress?.[m.id]) || 0) >= m.goal);
+    if (!completed.length) {
+      await client.query("ROLLBACK");
+      return { ok: false, reason: "incomplete" };
+    }
+    const reward = completed.reduce((sum, m) => sum + m.reward, 0);
+    await client.query(
+      "INSERT INTO economy_accounts (discord_user_id, balance) VALUES ($1, $2) ON CONFLICT (discord_user_id) DO UPDATE SET balance = economy_accounts.balance + EXCLUDED.balance",
+      [discordUserId, reward]
+    );
+    await client.query(
+      "UPDATE mission_daily SET claimed = TRUE WHERE discord_user_id = $1 AND mission_date = $2",
+      [discordUserId, date]
+    );
+    const balance = await client.query(
+      "SELECT balance FROM economy_accounts WHERE discord_user_id = $1",
+      [discordUserId]
+    );
+    await client.query("COMMIT");
+    return { ok: true, reward, balance: Number(balance.rows[0].balance), completed };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, getEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, startWebServer };
