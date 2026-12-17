@@ -23,6 +23,37 @@ const client = new Client({
 
 
 const MISSION_CATALOG = [{"id":"messages20","name":"Enviar 20 mensagens","goal":20,"reward":200},{"id":"voice15","name":"Participar de call por 15 minutos","goal":900,"reward":1000},{"id":"react5","name":"Reagir a 5 mensagens","goal":5,"reward":100},{"id":"commands3","name":"Usar 3 comandos do Sentinela","goal":3,"reward":150},{"id":"group30","name":"Participar de call com 2+ pessoas por 30 minutos","goal":1800,"reward":2500},{"id":"group15","name":"Participar de call com 2+ pessoas por 15 minutos","goal":900,"reward":1250},{"id":"voice30","name":"Participar de call por 30 minutos","goal":1800,"reward":2000},{"id":"with10","name":"Ficar 10 minutos em call com outra pessoa","goal":600,"reward":600},{"id":"kissback","name":"Receber a retribuição de um beijo","goal":1,"reward":700},{"id":"voice60","name":"Participar de call por 1 hora","goal":3600,"reward":5000},{"id":"group60","name":"Participar de call com 2+ pessoas por 1 hora","goal":3600,"reward":6000},{"id":"with5","name":"Ficar 5 minutos em call com outra pessoa","goal":300,"reward":300},{"id":"voice5","name":"Participar de call por 5 minutos","goal":300,"reward":200},{"id":"mic20","name":"Ficar 20 minutos em call com microfone ativo","goal":1200,"reward":3500},{"id":"received3","name":"Receber 3 reações em uma mensagem","goal":3,"reward":600}];
+const missionPanelTimers = new Map();
+
+function startMissionAutoUpdate(userId, updatePanel) {
+  const panelId = `${userId}:${Date.now()}:${Math.random()}`;
+  let updating = false;
+
+  const timer = setInterval(async () => {
+    if (updating) return;
+    updating = true;
+    try {
+      await updatePanel(await showMissions(userId));
+    } catch (error) {
+      console.error("Erro ao atualizar painel de missões:", error);
+      clearInterval(timer);
+      missionPanelTimers.delete(panelId);
+    } finally {
+      updating = false;
+    }
+  }, 10000);
+
+  // Tokens de interação do Discord expiram após 15 minutos.
+  const timeout = setTimeout(() => {
+    clearInterval(timer);
+    missionPanelTimers.delete(panelId);
+  }, 14 * 60 * 1000);
+
+  timer.unref?.();
+  timeout.unref?.();
+  missionPanelTimers.set(panelId, { timer, timeout });
+}
+
 async function showMissions(userId) {
   const data = await getDailyMissions(userId, MISSION_CATALOG);
   const progress = data.progress || {};
@@ -208,8 +239,14 @@ client.on("messageCreate", async (message) => {
   const [command] = message.content.trim().split(/\s+/);
   await addMissionProgress(message.author.id, "commands3", 1);
   if ([".missao", ".missões", ".missoes"].includes(command.toLowerCase())) {
-    try { return message.reply(await showMissions(message.author.id)); }
-    catch (error) { console.error("Erro em .missao:", error); return message.reply("❌ Não consegui carregar suas missões agora."); }
+    try {
+      const panelMessage = await message.reply(await showMissions(message.author.id));
+      startMissionAutoUpdate(message.author.id, payload => panelMessage.edit(payload));
+      return panelMessage;
+    } catch (error) {
+      console.error("Erro em .missao:", error);
+      return message.reply("❌ Não consegui carregar suas missões agora.");
+    }
   }
 
   if (command.toLowerCase() === ".saldo") {
@@ -487,7 +524,9 @@ client.on("interactionCreate", async (interaction) => {
 
     if (interaction.isChatInputCommand() && interaction.commandName === "missao") {
       await interaction.deferReply({ ephemeral: true });
-      return interaction.editReply(await showMissions(interaction.user.id));
+      await interaction.editReply(await showMissions(interaction.user.id));
+      startMissionAutoUpdate(interaction.user.id, payload => interaction.editReply(payload));
+      return;
     }
 
     if (interaction.isChatInputCommand() && interaction.commandName === "saldo") {
