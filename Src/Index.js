@@ -481,6 +481,10 @@ client.on("messageCreate", async (message) => {
 
 client.on("interactionCreate", async (interaction) => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName !== "missao") {
+      await addMissionProgress(interaction.user.id, "commands3", 1);
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "missao") {
       await interaction.deferReply({ ephemeral: true });
       return interaction.editReply(await showMissions(interaction.user.id));
