@@ -13,11 +13,33 @@ const {
   Routes,
   SlashCommandBuilder
 } = require("discord.js");
-const { createLink, getLinkedAccount, syncDiscordRoles, getEconomyBalance, claimDaily, startWebServer } = require("./roblox");
+const { createLink, getLinkedAccount, syncDiscordRoles, getEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, startWebServer } = require("./roblox");
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
 });
+
+
+const MISSION_CATALOG = [{"id":"messages20","name":"Enviar 20 mensagens","goal":20,"reward":200},{"id":"voice15","name":"Participar de call por 15 minutos","goal":900,"reward":1000},{"id":"react5","name":"Reagir a 5 mensagens","goal":5,"reward":100},{"id":"commands3","name":"Usar 3 comandos do Sentinela","goal":3,"reward":150},{"id":"group30","name":"Participar de call com 2+ pessoas por 30 minutos","goal":1800,"reward":2500},{"id":"group15","name":"Participar de call com 2+ pessoas por 15 minutos","goal":900,"reward":1250},{"id":"voice30","name":"Participar de call por 30 minutos","goal":1800,"reward":2000},{"id":"with10","name":"Ficar 10 minutos em call com outra pessoa","goal":600,"reward":600},{"id":"kissback","name":"Receber a retribuição de um beijo","goal":1,"reward":700},{"id":"voice60","name":"Participar de call por 1 hora","goal":3600,"reward":5000},{"id":"group60","name":"Participar de call com 2+ pessoas por 1 hora","goal":3600,"reward":6000},{"id":"with5","name":"Ficar 5 minutos em call com outra pessoa","goal":300,"reward":300},{"id":"voice5","name":"Participar de call por 5 minutos","goal":300,"reward":200},{"id":"mic20","name":"Ficar 20 minutos em call com microfone ativo","goal":1200,"reward":3500},{"id":"received3","name":"Receber 3 reações em uma mensagem","goal":3,"reward":600}];
+async function showMissions(userId) {
+  const data = await getDailyMissions(userId, MISSION_CATALOG);
+  const progress = data.progress || {};
+  const missions = data.missions || [];
+  const completed = missions.filter(m => (Number(progress[m.id]) || 0) >= m.goal);
+  const lines = missions.map(m => {
+    const value = Math.min(Number(progress[m.id]) || 0, m.goal);
+    const amount = m.goal >= 300 ? `${Math.floor(value / 60)}m / ${Math.floor(m.goal / 60)}m` : `${value}/${m.goal}`;
+    return `${value >= m.goal ? "✅" : "▫️"} **${m.name}**\n   ${amount} • ⛁ ${m.reward.toLocaleString("pt-BR")} AXC`;
+  });
+  const embed = new EmbedBuilder().setColor(0xC9A227).setTitle("🎯 Suas missões diárias")
+    .setDescription(lines.join("\\n\\n"))
+    .setFooter({ text: `Atualiza à meia-noite • ${completed.length}/3 concluídas` });
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("mission:claim").setLabel("Resgatar recompensas").setEmoji("🎁")
+      .setStyle(ButtonStyle.Success).setDisabled(completed.length === 0 || data.claimed)
+  );
+  return { embeds: [embed], components: [row] };
+}
 
 const PANEL_CHANNEL_ID = "1567587626905505812";
 
@@ -106,9 +128,20 @@ client.once("clientReady", async () => {
 });
 
 client.on("messageCreate", async (message) => {
+  if (message.author.bot || !message.guild) return;
+  if (!message.content.startsWith(".")) {
+    await addMissionProgress(message.author.id, "messages20", 1);
+    return;
+  }
+
   if (message.author.bot || !message.guild || !message.content.startsWith(".")) return;
 
   const [command] = message.content.trim().split(/\s+/);
+  await addMissionProgress(message.author.id, "commands3", 1);
+  if ([".missao", ".missões", ".missoes"].includes(command.toLowerCase())) {
+    try { return message.reply(await showMissions(message.author.id)); }
+    catch (error) { console.error("Erro em .missao:", error); return message.reply("❌ Não consegui carregar suas missões agora."); }
+  }
 
   if (command.toLowerCase() === ".saldo") {
     try {
@@ -379,6 +412,11 @@ client.on("messageCreate", async (message) => {
 
 client.on("interactionCreate", async (interaction) => {
   try {
+    if (interaction.isChatInputCommand() && interaction.commandName === "missao") {
+      await interaction.deferReply({ ephemeral: true });
+      return interaction.editReply(await showMissions(interaction.user.id));
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "saldo") {
       await interaction.deferReply({ ephemeral: true });
       const balance = await getEconomyBalance(interaction.user.id);
@@ -584,6 +622,15 @@ client.on("interactionCreate", async (interaction) => {
     }
 
     if (!interaction.isButton()) return;
+    if (interaction.customId === "mission:claim") {
+      await interaction.deferReply({ ephemeral: true });
+      const result = await claimMissionRewards(interaction.user.id);
+      if (!result.ok) {
+        const messages = { missing: "Você ainda não tem missões de hoje.", claimed: "Você já resgatou as recompensas de hoje.", incomplete: "Conclua pelo menos uma missão antes de resgatar." };
+        return interaction.editReply("⏳ " + (messages[result.reason] || "Não foi possível resgatar."));
+      }
+      return interaction.editReply(`🎉 Você resgatou **⛁ ${result.reward.toLocaleString("pt-BR")} AXC**!\n💰 Saldo atual: **${result.balance.toLocaleString("pt-BR")} AXC**`);
+    }
 
     if (interaction.customId.startsWith("hug:reply:")) {
       const [, , senderId, receiverId, countText, timestampText] = interaction.customId.split(":");
@@ -746,6 +793,7 @@ async function start() {
 
   const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
   const commands = [
+    new SlashCommandBuilder().setName("missao").setDescription("Veja suas três missões diárias e resgate recompensas."),
     new SlashCommandBuilder()
       .setName("saldo")
       .setDescription("Veja seu saldo de Axecoins."),
