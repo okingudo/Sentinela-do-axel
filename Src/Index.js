@@ -4,6 +4,7 @@ const { createHash } = require("node:crypto");
 const {
   Client,
   GatewayIntentBits,
+  Partials,
   EmbedBuilder,
   ActionRowBuilder,
   ButtonBuilder,
@@ -16,7 +17,8 @@ const {
 const { createLink, getLinkedAccount, syncDiscordRoles, getEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, startWebServer } = require("./roblox");
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildVoiceStates],
+  partials: [Partials.Message, Partials.Channel, Partials.Reaction]
 });
 
 
@@ -40,6 +42,73 @@ async function showMissions(userId) {
   );
   return { embeds: [embed], components: [row] };
 }
+
+
+const voiceSessions = new Map();
+
+client.on("voiceStateUpdate", (_oldState, newState) => {
+  const userId = newState.id;
+  if (!newState.channelId) {
+    voiceSessions.delete(userId);
+    return;
+  }
+  voiceSessions.set(userId, {
+    guildId: newState.guild.id,
+    channelId: newState.channelId,
+    selfMute: newState.selfMute,
+    serverMute: newState.serverMute,
+    lastAt: Date.now()
+  });
+});
+
+setInterval(async () => {
+  const now = Date.now();
+  for (const [userId, session] of voiceSessions) {
+    const guild = client.guilds.cache.get(session.guildId);
+    const channel = guild?.channels.cache.get(session.channelId);
+    if (!channel || !channel.members?.has(userId)) {
+      voiceSessions.delete(userId);
+      continue;
+    }
+    const seconds = Math.max(0, Math.min(30, Math.floor((now - session.lastAt) / 1000)));
+    session.lastAt = now;
+    if (!seconds) continue;
+    const others = channel.members.size - 1;
+    try {
+      await Promise.all([
+        addMissionProgress(userId, "voice5", seconds),
+        addMissionProgress(userId, "voice15", seconds),
+        addMissionProgress(userId, "voice30", seconds),
+        addMissionProgress(userId, "voice60", seconds),
+        ...(others >= 1 ? [
+          addMissionProgress(userId, "with5", seconds),
+          addMissionProgress(userId, "with10", seconds)
+        ] : []),
+        ...(channel.members.size >= 2 ? [
+          addMissionProgress(userId, "group15", seconds),
+          addMissionProgress(userId, "group30", seconds),
+          addMissionProgress(userId, "group60", seconds)
+        ] : []),
+        ...(!session.selfMute && !session.serverMute ? [addMissionProgress(userId, "mic20", seconds)] : [])
+      ]);
+    } catch (error) {
+      console.error("Erro ao atualizar progresso de call:", error);
+    }
+  }
+}, 30000);
+
+client.on("messageReactionAdd", async (reaction, user) => {
+  try {
+    if (user.bot) return;
+    if (reaction.partial) await reaction.fetch();
+    if (reaction.message.partial) await reaction.message.fetch();
+    if (!reaction.message.guild || reaction.message.author?.id === user.id) return;
+    await addMissionProgress(user.id, "react5", 1);
+    await addMissionProgress(reaction.message.author.id, "received3", 1);
+  } catch (error) {
+    console.error("Erro ao registrar reação de missão:", error);
+  }
+});
 
 const PANEL_CHANNEL_ID = "1567587626905505812";
 
@@ -691,6 +760,7 @@ client.on("interactionCreate", async (interaction) => {
       const imageUrl = data.results?.[0]?.url;
       if (!imageUrl) throw new Error("A API não retornou uma imagem.");
 
+      await addMissionProgress(senderId, "kissback", 1);
       const nextCount = count + 1;
       const nextButton = new ButtonBuilder()
         .setCustomId(`kiss:reply:${receiverId}:${senderId}:${nextCount}:${Date.now()}`)
