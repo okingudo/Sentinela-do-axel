@@ -33,6 +33,16 @@ async function ensureDatabase() {
   `);
 
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS mission_daily (
+      discord_user_id TEXT NOT NULL,
+      mission_date DATE NOT NULL,
+      missions JSONB NOT NULL,
+      progress JSONB NOT NULL DEFAULT '{}'::jsonb,
+      claimed BOOLEAN NOT NULL DEFAULT FALSE,
+      PRIMARY KEY (discord_user_id, mission_date)
+    )
+  `);
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS economy_accounts (
       discord_user_id TEXT PRIMARY KEY,
       balance BIGINT NOT NULL DEFAULT 0 CHECK (balance >= 0),
