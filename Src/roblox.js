@@ -3,6 +3,41 @@ const express = require("express");
 const { Pool } = require("pg");
 
 const GROUP_ID = "98950517";
+
+// Cargos do grupo Roblox -> cargos correspondentes do Discord.
+// Sócios e Visitante ficam fora do sincronizador.
+const DEFAULT_ROLE_MAP = {
+  "[CR] Criador": "1583150661686530088",
+  "[SC] Sub Criador": "1583150665398489138",
+  "[ADM] Administração": "1583150596834463814",
+  "[PRES] Presidente": "1583150562071810209",
+  "[V-PRES] Vice-Presidente": "1583150835540430908",
+  "[CGEX] Corregedoria Geral do Exército": "1583150734780928142",
+  "[MAR] Marechal": "1583150822362058856",
+  "[CMDT] Comandante": "1583150589074735244",
+  "[SUB-CMDT] Subcomandante": "1583150593202065418",
+  "[ER] Elite Real": "1583151008010207493",
+  "[ES] Elite Secreta": "1583151014599721160",
+  "[EM] Elite Militar": "1583151018701758474",
+  "[GENE] General do exército": "1583151027018801262",
+  "[GEND] General de Divisão": "1583151031657697311",
+  "[GENB] General de Brigada": "1583151035592216627",
+  "[CEL] Coronel": "1583151043393355877",
+  "[TENCEL] Tenente Coronel": "1583151052721623101",
+  "[MAJ] Major": "1583151060326031410",
+  "[CAP] Capitão": "1583151074527813834",
+  "[1-TEN] Primeiro Tenente": "1583151093565759592",
+  "[2-TEN] Segundo Tenente": "1583151097332105276",
+  "[ASP] Aspirante a oficial": "1583151102021476422",
+  "[CT] Cadete": "1583151144681738402",
+  "[ST] Subtenente": "1583151157285486622",
+  "[1-SGT] Primeiro Sargento": "1583151161144250663",
+  "[2-SGT] Segundo Sargento": "1583151164831310026",
+  "[3-SGT] Terceiro Sargento": "1583151169189183530",
+  "[CB] Cabo": "1583151178626113596",
+  "[SLD] Soldado": "1583151182711492739",
+  "[REC] Recruta": "1583151186477842573"
+};
 const app = express();
 let discordClient = null;
 
@@ -98,17 +133,7 @@ async function syncDiscordRoles(discordUserId, guild) {
     return { ok: false, message: "Sua conta Roblox ainda não está vinculada." };
   }
 
-  const mappingText = process.env.ROBLOX_ROLE_MAP;
-  if (!mappingText) {
-    return { ok: false, message: "A configuração ROBLOX_ROLE_MAP ainda não foi definida." };
-  }
-
-  let roleMap;
-  try {
-    roleMap = JSON.parse(mappingText);
-  } catch {
-    return { ok: false, message: "A configuração ROBLOX_ROLE_MAP está inválida." };
-  }
+  const roleMap = DEFAULT_ROLE_MAP;
 
   const linked = result.rows[0];
   const groupsResponse = await fetch(
@@ -163,17 +188,7 @@ async function unlinkAccount(discordUserId, guild) {
     return { ok: false, message: "Você não possui uma conta Roblox vinculada." };
   }
 
-  const mappingText = process.env.ROBLOX_ROLE_MAP;
-  if (!mappingText) {
-    return { ok: false, message: "A configuração ROBLOX_ROLE_MAP ainda não foi definida." };
-  }
-
-  let roleMap;
-  try {
-    roleMap = JSON.parse(mappingText);
-  } catch {
-    return { ok: false, message: "A configuração ROBLOX_ROLE_MAP está inválida." };
-  }
+  const roleMap = DEFAULT_ROLE_MAP;
 
   const member = await guild.members.fetch(discordUserId);
   const configuredRoleIds = [...new Set(Object.values(roleMap).map(String))];
