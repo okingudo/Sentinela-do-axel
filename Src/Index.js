@@ -524,6 +524,37 @@ client.on("interactionCreate", async (interaction) => {
       return;
     }
 
+    if (interaction.isChatInputCommand() && interaction.commandName === "listar-cargos") {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageRoles)) {
+        return interaction.reply({ content: "❌ Você precisa da permissão **Gerenciar cargos**.", ephemeral: true });
+      }
+
+      await interaction.deferReply({ ephemeral: true });
+      const roles = [...interaction.guild.roles.cache.values()]
+        .filter(role => role.id !== interaction.guild.id)
+        .sort((a, b) => b.position - a.position);
+
+      const lines = roles.map(role =>
+        `**${role.name}**\nID: \`${role.id}\` • Posição: ${role.position}`
+      );
+      const chunks = [];
+      let chunk = "**📋 Cargos do servidor**\n\n";
+      for (const line of lines) {
+        if ((chunk + line + "\n\n").length > 1800) {
+          chunks.push(chunk);
+          chunk = "";
+        }
+        chunk += line + "\n\n";
+      }
+      if (chunk.trim()) chunks.push(chunk);
+
+      await interaction.editReply(chunks[0] || "Nenhum cargo encontrado.");
+      for (const part of chunks.slice(1)) {
+        await interaction.followUp({ content: part, ephemeral: true });
+      }
+      return;
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "saldo") {
       await interaction.deferReply({ ephemeral: true });
       const balance = await getEconomyBalance(interaction.user.id);
@@ -902,6 +933,10 @@ async function start() {
   const rest = new REST({ version: "10" }).setToken(DISCORD_TOKEN);
   const commands = [
     new SlashCommandBuilder().setName("missao").setDescription("Veja suas três missões diárias e resgate recompensas."),
+    new SlashCommandBuilder()
+      .setName("listar-cargos")
+      .setDescription("Lista todos os cargos do servidor e seus IDs.")
+      .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles),
     new SlashCommandBuilder()
       .setName("saldo")
       .setDescription("Veja seu saldo de Axecoins."),
