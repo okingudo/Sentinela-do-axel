@@ -168,7 +168,6 @@ function createWelcomePayload(member) {
     .setFooter({ text: "EB DO AXEL • Disciplina • Respeito • União" })
     .setTimestamp();
 
-  if (process.env.WELCOME_BANNER_URL) embed.setImage(process.env.WELCOME_BANNER_URL);
 
   const mainRow = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setLabel("Jogar").setEmoji("🎮").setStyle(ButtonStyle.Link).setURL(GAME_URL),
@@ -195,6 +194,9 @@ async function sendWelcomeMessage(member) {
   if (!channel?.isTextBased()) {
     console.error("Canal de boas-vindas não encontrado. Configure WELCOME_CHANNEL_ID no Render ou crie um canal chamado #portaria.");
     return;
+  }
+  if (process.env.WELCOME_BANNER_URL) {
+    await channel.send({ files: [process.env.WELCOME_BANNER_URL] });
   }
   await channel.send(createWelcomePayload(member));
 }
