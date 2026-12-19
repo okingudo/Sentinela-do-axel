@@ -142,7 +142,7 @@ client.on("messageReactionAdd", async (reaction, user) => {
 });
 
 const PANEL_CHANNEL_ID = "1583151776872538142";
-const WELCOME_CHANNEL_ID = process.env.WELCOME_CHANNEL_ID || null;
+const WELCOME_CHANNEL_ID = "1583151760564949102";
 const GAME_URL = "https://www.roblox.com/share?code=e3a64bdfa791b748b90660829237c7f7&type=ExperienceDetails&stamp=1797647643733";
 const GROUP_URL = "https://www.roblox.com/share/g/98950517";
 const SUPPORT_CHANNEL_ID = "1583151792911286312";
