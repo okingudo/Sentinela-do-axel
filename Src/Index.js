@@ -172,7 +172,8 @@ function createWelcomePayload(member) {
 
   const mainRow = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setLabel("Jogar").setEmoji("🎮").setStyle(ButtonStyle.Link).setURL(GAME_URL),
-    new ButtonBuilder().setLabel("Verificar").setEmoji("🛡️").setStyle(ButtonStyle.Success).setCustomId("sentinela:verificar"),
+    new ButtonBuilder().setLabel("Verificar").setEmoji("🛡️").setStyle(ButtonStyle.Link)
+      .setURL(`https://discord.com/channels/1567554819323994193/${PANEL_CHANNEL_ID}`),
     new ButtonBuilder().setLabel("Suporte").setEmoji("🛟").setStyle(ButtonStyle.Link)
       .setURL(`https://discord.com/channels/1567554819323994193/${SUPPORT_CHANNEL_ID}`)
   );
