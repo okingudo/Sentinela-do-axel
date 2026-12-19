@@ -17,7 +17,7 @@ const {
 const { createLink, getLinkedAccount, syncDiscordRoles, getEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, startWebServer } = require("./roblox");
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildVoiceStates],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildVoiceStates],
   partials: [Partials.Message, Partials.Channel, Partials.Reaction]
 });
 
@@ -142,6 +142,61 @@ client.on("messageReactionAdd", async (reaction, user) => {
 });
 
 const PANEL_CHANNEL_ID = "1583151776872538142";
+const WELCOME_CHANNEL_ID = process.env.WELCOME_CHANNEL_ID || null;
+const GAME_URL = "https://www.roblox.com/share?code=e3a64bdfa791b748b90660829237c7f7&type=ExperienceDetails&stamp=1797647643733";
+const GROUP_URL = "https://www.roblox.com/share/g/98950517";
+const SUPPORT_CHANNEL_ID = "1583151792911286312";
+const INFO_CHANNEL_ID = "1583151784858484786";
+const PINGS_CHANNEL_ID = "1583151768504631497";
+
+function createWelcomePayload(member) {
+  const embed = new EmbedBuilder()
+    .setColor(0xC9A227)
+    .setTitle("🟢 BEM-VINDO, RECRUTA!")
+    .setDescription(
+      `Sua entrada foi registrada, <@${member.id}>!\n\n` +
+      "**Sua jornada no EB do Axel começa agora.**\n" +
+      "Prepare-se para fazer parte do nosso Exército!\n\n" +
+      "🪖 **Quer se alistar?**\n" +
+      "Entre no jogo e fique na fila de recrutamento. Um **Terceiro Sargento ou superior** irá até você.\n\n" +
+      "🚪 **Verifique sua conta**\n" +
+      "Vincule seu Roblox e receba automaticamente seus cargos no Discord.\n\n" +
+      "🛡️ **Precisa de ajuda?**\n" +
+      "Nosso suporte está disponível para ajudar em cada etapa."
+    )
+    .setThumbnail(member.user.displayAvatarURL({ size: 256 }))
+    .setFooter({ text: "EB DO AXEL • Disciplina • Respeito • União" })
+    .setTimestamp();
+
+  if (process.env.WELCOME_BANNER_URL) embed.setImage(process.env.WELCOME_BANNER_URL);
+
+  const mainRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setLabel("Jogar").setEmoji("🎮").setStyle(ButtonStyle.Link).setURL(GAME_URL),
+    new ButtonBuilder().setLabel("Verificar").setEmoji("🛡️").setStyle(ButtonStyle.Success).setCustomId("sentinela:verificar"),
+    new ButtonBuilder().setLabel("Suporte").setEmoji("🛟").setStyle(ButtonStyle.Link)
+      .setURL(`https://discord.com/channels/1567554819323994193/${SUPPORT_CHANNEL_ID}`)
+  );
+  const extraRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setLabel("Grupo").setEmoji("👥").setStyle(ButtonStyle.Link).setURL(GROUP_URL),
+    new ButtonBuilder().setLabel("Informações").setEmoji("ℹ️").setStyle(ButtonStyle.Link)
+      .setURL(`https://discord.com/channels/1567554819323994193/${INFO_CHANNEL_ID}`),
+    new ButtonBuilder().setLabel("Pings").setEmoji("🔔").setStyle(ButtonStyle.Link)
+      .setURL(`https://discord.com/channels/1567554819323994193/${PINGS_CHANNEL_ID}`)
+  );
+
+  return { content: `Bem-vindo(a) ao quartel, <@${member.id}>!`, embeds: [embed], components: [mainRow, extraRow] };
+}
+
+async function sendWelcomeMessage(member) {
+  const channel = WELCOME_CHANNEL_ID
+    ? await member.guild.channels.fetch(WELCOME_CHANNEL_ID).catch(() => null)
+    : member.guild.channels.cache.find(ch => ch.isTextBased() && ch.name.toLowerCase() === "portaria");
+  if (!channel?.isTextBased()) {
+    console.error("Canal de boas-vindas não encontrado. Configure WELCOME_CHANNEL_ID no Render ou crie um canal chamado #portaria.");
+    return;
+  }
+  await channel.send(createWelcomePayload(member));
+}
 
 function createPanelPayload() {
   const embed = new EmbedBuilder()
@@ -212,6 +267,14 @@ async function clearRecentMessages(channel, amount, beforeMessageId = null, targ
   }
   return { deleted, skipped: selected.length - deleted };
 }
+
+client.on("guildMemberAdd", async (member) => {
+  try {
+    await sendWelcomeMessage(member);
+  } catch (error) {
+    console.error("Erro ao enviar boas-vindas:", error);
+  }
+});
 
 client.once("clientReady", async () => {
   console.log(`Sentinela iniciado como ${client.user.tag}`);
@@ -874,7 +937,6 @@ client.on("interactionCreate", async (interaction) => {
         "ROBLOX_CLIENT_SECRET",
         "ROBLOX_REDIRECT_URI",
         "DATABASE_URL",
-        "ROBLOX_ROLE_MAP",
         "DISCORD_GUILD_ID"
       ];
       const missing = required.filter((key) => !process.env[key]);
