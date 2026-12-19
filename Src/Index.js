@@ -184,7 +184,12 @@ function createWelcomePayload(member) {
       .setURL(`https://discord.com/channels/1567554819323994193/${PINGS_CHANNEL_ID}`)
   );
 
-  return { content: `Bem-vindo(a) ao quartel, <@${member.id}>!`, embeds: [embed], components: [mainRow, extraRow] };
+  const embeds = [];
+  if (process.env.WELCOME_BANNER_URL) {
+    embeds.push(new EmbedBuilder().setImage(process.env.WELCOME_BANNER_URL));
+  }
+  embeds.push(embed);
+  return { content: `Bem-vindo(a) ao quartel, <@${member.id}>!`, embeds, components: [mainRow, extraRow] };
 }
 
 async function sendWelcomeMessage(member) {
@@ -194,9 +199,6 @@ async function sendWelcomeMessage(member) {
   if (!channel?.isTextBased()) {
     console.error("Canal de boas-vindas não encontrado. Configure WELCOME_CHANNEL_ID no Render ou crie um canal chamado #portaria.");
     return;
-  }
-  if (process.env.WELCOME_BANNER_URL) {
-    await channel.send({ files: [process.env.WELCOME_BANNER_URL] });
   }
   await channel.send(createWelcomePayload(member));
 }
