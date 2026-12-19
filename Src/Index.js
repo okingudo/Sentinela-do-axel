@@ -184,12 +184,8 @@ function createWelcomePayload(member) {
       .setURL(`https://discord.com/channels/1567554819323994193/${PINGS_CHANNEL_ID}`)
   );
 
-  const embeds = [];
-  if (process.env.WELCOME_BANNER_URL) {
-    embeds.push(new EmbedBuilder().setImage(process.env.WELCOME_BANNER_URL));
-  }
-  embeds.push(embed);
-  return { content: `Bem-vindo(a) ao quartel, <@${member.id}>!`, embeds, components: [mainRow, extraRow] };
+  if (process.env.WELCOME_BANNER_URL) embed.setImage(process.env.WELCOME_BANNER_URL);
+  return { content: `Bem-vindo(a) ao quartel, <@${member.id}>!`, embeds: [embed], components: [mainRow, extraRow] };
 }
 
 async function sendWelcomeMessage(member) {
