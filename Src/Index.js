@@ -148,6 +148,8 @@ const GROUP_URL = "https://www.roblox.com/share/g/98950517";
 const SUPPORT_CHANNEL_ID = "1583151792911286312";
 const INFO_CHANNEL_ID = "1583151784858484786";
 const PINGS_CHANNEL_ID = "1583151768504631497";
+const SITE_URL = "https://okingudo.github.io/EB-do-Axel/";
+const RULES_URL = "https://drive.google.com/file/d/1DJrbY4r69FwiB68UOElM1vPg2VoLK2Nz/view?usp=drivesdk";
 
 function createWelcomePayload(member) {
   const embed = new EmbedBuilder()
@@ -245,6 +247,43 @@ async function publishOrUpdatePanel() {
   }
 }
 
+async function publishOrUpdateInfoPanel() {
+  const channel = await client.channels.fetch(INFO_CHANNEL_ID);
+  if (!channel?.isTextBased() || !channel.messages) {
+    throw new Error("O canal de informações não é um canal de texto acessível.");
+  }
+
+  const embed = new EmbedBuilder()
+    .setColor(0xC9A227)
+    .setTitle("📂 Informações do Exército")
+    .setDescription(
+      "Tudo o que você precisa para servir no **EB do Axel** está aqui.\n" +
+      "Acesse o site, entre no jogo, conheça nosso grupo e leia as regras com atenção."
+    )
+    .setFooter({ text: "EB DO AXEL • Disciplina • Respeito • União" });
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setLabel("Site do Jogo").setEmoji("🌐").setStyle(ButtonStyle.Link).setURL(SITE_URL),
+    new ButtonBuilder().setLabel("Jogo").setEmoji("🎮").setStyle(ButtonStyle.Link).setURL(GAME_URL),
+    new ButtonBuilder().setLabel("Grupo do Roblox").setEmoji("👥").setStyle(ButtonStyle.Link).setURL(GROUP_URL),
+    new ButtonBuilder().setLabel("Regras").setEmoji("⚖️").setStyle(ButtonStyle.Link).setURL(RULES_URL)
+  );
+
+  const messages = await channel.messages.fetch({ limit: 100 });
+  const existing = messages.find(message =>
+    message.author.id === client.user.id &&
+    message.embeds.some(embed => embed.title === "📂 Informações do Exército")
+  );
+
+  if (existing) {
+    await existing.edit({ embeds: [embed], components: [row] });
+    console.log("Painel de informações atualizado.");
+  } else {
+    await channel.send({ embeds: [embed], components: [row] });
+    console.log("Painel de informações publicado.");
+  }
+}
+
 async function clearRecentMessages(channel, amount, beforeMessageId = null, targetUserId = null) {
   const selected = [];
   let before = beforeMessageId;
@@ -281,8 +320,9 @@ client.once("clientReady", async () => {
   console.log(`Sentinela iniciado como ${client.user.tag}`);
   try {
     await publishOrUpdatePanel();
+    await publishOrUpdateInfoPanel();
   } catch (error) {
-    console.error("Erro ao publicar/atualizar o painel permanente:", error);
+    console.error("Erro ao publicar/atualizar os painéis permanentes:", error);
   }
 });
 
