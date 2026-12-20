@@ -14,7 +14,7 @@ const {
   Routes,
   SlashCommandBuilder
 } = require("discord.js");
-const { createLink, getLinkedAccount, syncDiscordRoles, getEconomyBalance, addEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, createTransfer, respondTransfer, startWebServer } = require("./roblox");
+const { createLink, getLinkedAccount, syncDiscordRoles, getEconomyBalance, addEconomyBalance, removeEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, createTransfer, respondTransfer, startWebServer } = require("./roblox");
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildVoiceStates],
@@ -310,14 +310,25 @@ client.on("messageCreate", async (message) => {
 
   if (command.toLowerCase() === ".setaxc") {
     if (!message.member.permissions.has(PermissionFlagsBits.Administrator)) return message.reply("❌ Apenas administradores podem usar este comando.");
-    const target=message.mentions.users.first();
-    const amountText=message.content.trim().split(/\s+/).find((x,i)=>i>0 && /^\d+$/.test(x));
-    const amount=Number(amountText);
-    if(!target||target.bot||!Number.isSafeInteger(amount)||amount<1) return message.reply("❌ Use `.setaxc @usuário quantidade`.");
+    const args = message.content.trim().split(/\s+/);
+    const target = message.mentions.users.first();
+    const action = args[2]?.toLowerCase();
+    const amount = Number(args[3]);
+    if (!target || target.bot || !["adicionar", "remover"].includes(action) || !Number.isSafeInteger(amount) || amount < 1) {
+      return message.reply("❌ Use `.setaxc @usuário adicionar|remover quantidade`.");
+    }
     try {
-      const balance=await addEconomyBalance(target.id,amount);
-      return message.reply(`✅ Foram adicionados **⛁ ${amount.toLocaleString("pt-BR")} AXC** à carteira de <@${target.id}>.\n💰 Saldo atual: **${balance.toLocaleString("pt-BR")} AXC**`);
-    } catch(error) { console.error("Erro em .setaxc:",error); return message.reply("❌ Não consegui adicionar AXC agora."); }
+      const balance = action === "adicionar"
+        ? await addEconomyBalance(target.id, amount)
+        : await removeEconomyBalance(target.id, amount);
+      const verb = action === "adicionar" ? "adicionados" : "removidos";
+      return message.reply(`✅ Foram ${verb} **⛁ ${amount.toLocaleString("pt-BR")} AXC** da carteira de <@${target.id}>.\n💰 Saldo atual: **${balance.toLocaleString("pt-BR")} AXC**`);
+    } catch(error) {
+      console.error("Erro em .setaxc:", error);
+      return message.reply(error.message === "Saldo insuficiente para remover essa quantidade."
+        ? "❌ O usuário não possui AXC suficiente para essa remoção."
+        : "❌ Não consegui atualizar os AXC agora.");
+    }
   }
 
   if (command.toLowerCase() === ".saldo") {
@@ -649,12 +660,21 @@ client.on("interactionCreate", async (interaction) => {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return interaction.reply({content:"❌ Apenas administradores podem usar este comando.",ephemeral:true});
       await interaction.deferReply({ephemeral:true});
       const target=interaction.options.getUser("usuario",true);
+      const action=interaction.options.getString("acao",true);
       const amount=interaction.options.getInteger("quantidade",true);
-      if(target.bot) return interaction.editReply("❌ Não é possível adicionar AXC a bots.");
+      if(target.bot) return interaction.editReply("❌ Não é possível alterar AXC de bots.");
       try {
-        const balance=await addEconomyBalance(target.id,amount);
-        return interaction.editReply(`✅ Foram adicionados **⛁ ${amount.toLocaleString("pt-BR")} AXC** à carteira de <@${target.id}>.\n💰 Saldo atual: **${balance.toLocaleString("pt-BR")} AXC**`);
-      } catch(error) { console.error("Erro em /setaxc:",error); return interaction.editReply("❌ Não consegui adicionar AXC agora."); }
+        const balance=action==="adicionar"
+          ? await addEconomyBalance(target.id,amount)
+          : await removeEconomyBalance(target.id,amount);
+        const verb=action==="adicionar"?"adicionados":"removidos";
+        return interaction.editReply(`✅ Foram ${verb} **⛁ ${amount.toLocaleString("pt-BR")} AXC** da carteira de <@${target.id}>.\n💰 Saldo atual: **${balance.toLocaleString("pt-BR")} AXC**`);
+      } catch(error) {
+        console.error("Erro em /setaxc:",error);
+        return interaction.editReply(error.message==="Saldo insuficiente para remover essa quantidade."
+          ? "❌ O usuário não possui AXC suficiente para essa remoção."
+          : "❌ Não consegui atualizar os AXC agora.");
+      }
     }
 
     if (interaction.isChatInputCommand() && interaction.commandName === "saldo") {
@@ -1084,9 +1104,11 @@ async function start() {
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles),
     new SlashCommandBuilder()
       .setName("setaxc")
-      .setDescription("Adiciona AXC à carteira de um usuário (somente administradores).")
+      .setDescription("Adiciona ou remove AXC da carteira de um usuário (somente administradores).")
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-      .addUserOption(o=>o.setName("usuario").setDescription("Usuário que receberá AXC").setRequired(true))
+      .addUserOption(o=>o.setName("usuario").setDescription("Usuário que terá o saldo alterado").setRequired(true))
+      .addStringOption(o=>o.setName("acao").setDescription("Escolha se deseja adicionar ou remover AXC").setRequired(true)
+        .addChoices({name:"Adicionar",value:"adicionar"},{name:"Remover",value:"remover"}))
       .addIntegerOption(o=>o.setName("quantidade").setDescription("Quantidade de AXC").setMinValue(1).setRequired(true)),
     new SlashCommandBuilder()
       .setName("saldo")
