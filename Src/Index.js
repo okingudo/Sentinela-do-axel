@@ -314,14 +314,14 @@ client.on("messageCreate", async (message) => {
     const target = message.mentions.users.first();
     const action = args[2]?.toLowerCase();
     const amount = Number(args[3]);
-    if (!target || target.bot || !["adicionar", "remover"].includes(action) || !Number.isSafeInteger(amount) || amount < 1) {
+    if (!target || target.bot || !["add", "remover"].includes(action) || !Number.isSafeInteger(amount) || amount < 1) {
       return message.reply("❌ Use `.setaxc @usuário adicionar|remover quantidade`.");
     }
     try {
-      const balance = action === "adicionar"
+      const balance = action === "add"
         ? await addEconomyBalance(target.id, amount)
         : await removeEconomyBalance(target.id, amount);
-      const verb = action === "adicionar" ? "adicionados" : "removidos";
+      const verb = action === "add" ? "adicionados" : "removidos";
       return message.reply(`✅ Foram ${verb} **⛁ ${amount.toLocaleString("pt-BR")} AXC** da carteira de <@${target.id}>.\n💰 Saldo atual: **${balance.toLocaleString("pt-BR")} AXC**`);
     } catch(error) {
       console.error("Erro em .setaxc:", error);
@@ -664,10 +664,10 @@ client.on("interactionCreate", async (interaction) => {
       const amount=interaction.options.getInteger("quantidade",true);
       if(target.bot) return interaction.editReply("❌ Não é possível alterar AXC de bots.");
       try {
-        const balance=action==="adicionar"
+        const balance=action==="add"
           ? await addEconomyBalance(target.id,amount)
           : await removeEconomyBalance(target.id,amount);
-        const verb=action==="adicionar"?"adicionados":"removidos";
+        const verb=action==="add"?"adicionados":"removidos";
         return interaction.editReply(`✅ Foram ${verb} **⛁ ${amount.toLocaleString("pt-BR")} AXC** da carteira de <@${target.id}>.\n💰 Saldo atual: **${balance.toLocaleString("pt-BR")} AXC**`);
       } catch(error) {
         console.error("Erro em /setaxc:",error);
@@ -1108,7 +1108,7 @@ async function start() {
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
       .addUserOption(o=>o.setName("usuario").setDescription("Usuário que terá o saldo alterado").setRequired(true))
       .addStringOption(o=>o.setName("acao").setDescription("Escolha se deseja adicionar ou remover AXC").setRequired(true)
-        .addChoices({name:"Adicionar",value:"adicionar"},{name:"Remover",value:"remover"}))
+        .addChoices({name:"Add",value:"add"},{name:"Remover",value:"remover"}))
       .addIntegerOption(o=>o.setName("quantidade").setDescription("Quantidade de AXC").setMinValue(1).setRequired(true)),
     new SlashCommandBuilder()
       .setName("saldo")
