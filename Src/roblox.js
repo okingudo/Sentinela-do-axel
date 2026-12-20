@@ -484,6 +484,7 @@ async function respondTransfer(id, userId, action) {
     if(new Date(t.expires_at).getTime()<=Date.now()){await db.query("UPDATE axc_transfers SET status='expired' WHERE id=$1",[id]);await db.query("COMMIT");return {ok:false,reason:"expired"};}
     if(action==="decline"){await db.query("UPDATE axc_transfers SET status='declined' WHERE id=$1",[id]);await db.query("COMMIT");return {ok:true,status:"declined"};}
     const col=userId===t.sender_id?"sender_accepted":"receiver_accepted";
+    if(t[col]){await db.query("ROLLBACK");return {ok:false,reason:"already_accepted"};}
     await db.query("UPDATE axc_transfers SET "+col+"=TRUE WHERE id=$1",[id]);
     const a=await db.query("SELECT sender_accepted,receiver_accepted FROM axc_transfers WHERE id=$1",[id]);
     if(!a.rows[0].sender_accepted||!a.rows[0].receiver_accepted){await db.query("COMMIT");return {ok:true,status:"waiting"};}
