@@ -859,7 +859,7 @@ client.on("interactionCreate", async (interaction) => {
         const msgs={missing:"Transferência não encontrada.",unauthorized:"Essa transferência não é sua.",expired:"Prazo encerrado. Nenhum AXC foi descontado.",insufficient_funds:"Saldo insuficiente no momento da conclusão. Nada foi transferido.",completed:"Transferência já concluída.",declined:"Transferência já recusada."};
         return interaction.reply({content:"⏳ "+(msgs[result.reason]||"Transferência indisponível."),ephemeral:true});
       }
-      if(result.status==="waiting") return interaction.update({content:interaction.message.content+`\n✅ <@${interaction.user.id}> confirmou. Falta a outra pessoa.`,components:interaction.message.components});
+      if(result.status==="waiting") return interaction.update({content:`💸 **Transferência de AXC**\n✅ <@${interaction.user.id}> confirmou. Falta a outra pessoa.`,embeds:[],components:interaction.message.components});
       if(result.status==="completed") {
         const mentions=[...interaction.message.content.matchAll(/<@(\\d+)>/g)].map(match=>match[1]);
         const amount=interaction.message.content.match(/⛁ ([\\d.]+) AXC/)?.[1] || "—";
