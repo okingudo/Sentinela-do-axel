@@ -327,7 +327,7 @@ client.on("messageCreate", async (message) => {
     const amount=nums[0], expires=nums[1]??5;
     try {
       const t=await createTransfer(message.author.id,target.id,amount,expires);
-      const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`transfer:accept:${t.id}`).setLabel("Aceitar transferência").setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId(`transfer:decline:${t.id}`).setLabel("Recusar").setStyle(ButtonStyle.Danger));
+      const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`transfer:accept:${t.id}`).setLabel("Aceitar transferência").setStyle(ButtonStyle.Success));
       return message.reply({content:`💸 <@${message.author.id}> propôs transferir **⛁ ${amount.toLocaleString("pt-BR")} AXC** para <@${target.id}>. Os dois precisam aceitar. Expira em ${expires} minuto(s); nenhum saldo é descontado antes das duas confirmações.`,components:[row]});
     } catch(e){return message.reply("❌ "+e.message);}
   }
@@ -646,7 +646,7 @@ client.on("interactionCreate", async (interaction) => {
       if(target.bot) return interaction.editReply("❌ Não é possível transferir para bots.");
       try {
         const t=await createTransfer(interaction.user.id,target.id,amount,expires);
-        const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`transfer:accept:${t.id}`).setLabel("Aceitar transferência").setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId(`transfer:decline:${t.id}`).setLabel("Recusar").setStyle(ButtonStyle.Danger));
+        const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`transfer:accept:${t.id}`).setLabel("Aceitar transferência").setStyle(ButtonStyle.Success));
         return interaction.editReply({content:`💸 <@${interaction.user.id}> propôs transferir **⛁ ${amount.toLocaleString("pt-BR")} AXC** para <@${target.id}>. Os dois precisam aceitar. Expira em ${expires} minuto(s); nenhum saldo é descontado antes das duas confirmações.`,components:[row]});
       } catch(e){return interaction.editReply("❌ "+e.message);}
     }
@@ -853,13 +853,18 @@ client.on("interactionCreate", async (interaction) => {
 
     if (interaction.customId.startsWith("transfer:")) {
       const [,action,id]=interaction.customId.split(":");
-      if(!["accept","decline"].includes(action)) return interaction.reply({content:"❌ Ação inválida.",ephemeral:true});
-      const result=await respondTransfer(id,interaction.user.id,action);
+      if(action!=="accept") return interaction.reply({content:"❌ Ação inválida.",ephemeral:true});
+      const result=await respondTransfer(id,interaction.user.id,"accept");
       if(!result.ok) {
         const msgs={missing:"Transferência não encontrada.",unauthorized:"Essa transferência não é sua.",expired:"Prazo encerrado. Nenhum AXC foi descontado.",insufficient_funds:"Saldo insuficiente no momento da conclusão. Nada foi transferido.",completed:"Transferência já concluída.",declined:"Transferência já recusada."};
         return interaction.reply({content:"⏳ "+(msgs[result.reason]||"Transferência indisponível."),ephemeral:true});
       }
       if(result.status==="waiting") return interaction.update({content:`💸 **Transferência de AXC**\n✅ <@${interaction.user.id}> confirmou. Falta a outra pessoa.`,embeds:[],components:interaction.message.components});
+      if(result.status==="reset") {
+        const minutes=Math.max(1,Math.ceil((new Date(result.expiresAt).getTime()-Date.now())/60000));
+        const original=`💸 <@${result.senderId}> propôs transferir **⛁ ${Number(result.amount).toLocaleString("pt-BR")} AXC** para <@${result.receiverId}>. Os dois precisam aceitar. Expira em ${minutes} minuto(s); nenhum saldo é descontado antes das duas confirmações.`;
+        return interaction.update({content:original,embeds:[],components:interaction.message.components});
+      }
       if(result.status==="completed") {
         const mentions=[...interaction.message.content.matchAll(/<@(\\d+)>/g)].map(match=>match[1]);
         const amount=interaction.message.content.match(/⛁ ([\\d.]+) AXC/)?.[1] || "—";
