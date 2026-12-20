@@ -84,6 +84,14 @@ async function ensureDatabase() {
       daily_claimed_at TIMESTAMPTZ
     )
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS axc_transfers (
+      id UUID PRIMARY KEY, sender_id TEXT NOT NULL, receiver_id TEXT NOT NULL,
+      amount BIGINT NOT NULL CHECK (amount > 0), expires_at TIMESTAMPTZ NOT NULL,
+      sender_accepted BOOLEAN NOT NULL DEFAULT FALSE, receiver_accepted BOOLEAN NOT NULL DEFAULT FALSE,
+      status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
 }
 
 async function getLinkedAccount(discordUserId) {
@@ -452,4 +460,41 @@ async function claimMissionRewards(discordUserId) {
   }
 }
 
-module.exports = { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, getEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, startWebServer };
+
+async function createTransfer(senderId, receiverId, amount, expiresMinutes = 5) {
+  await ensureDatabase();
+  if (senderId === receiverId) throw new Error("Você não pode transferir AXC para si mesmo.");
+  if (!Number.isSafeInteger(amount) || amount < 1) throw new Error("O valor deve ser um inteiro positivo.");
+  if (!Number.isInteger(expiresMinutes) || expiresMinutes < 1 || expiresMinutes > 30) throw new Error("A expiração deve ser entre 1 e 30 minutos.");
+  await pool.query("INSERT INTO economy_accounts (discord_user_id) VALUES ($1), ($2) ON CONFLICT DO NOTHING", [senderId, receiverId]);
+  if (await getEconomyBalance(senderId) < amount) throw new Error("Saldo insuficiente.");
+  const q = await pool.query("INSERT INTO axc_transfers (id,sender_id,receiver_id,amount,expires_at) VALUES ($1,$2,$3,$4,NOW()+($5 * INTERVAL '1 minute')) RETURNING id", [crypto.randomUUID(),senderId,receiverId,amount,expiresMinutes]);
+  return { id:q.rows[0].id };
+}
+async function respondTransfer(id, userId, action) {
+  await ensureDatabase();
+  const db=await pool.connect();
+  try {
+    await db.query("BEGIN");
+    const q=await db.query("SELECT * FROM axc_transfers WHERE id=$1 FOR UPDATE",[id]);
+    if(!q.rowCount){await db.query("ROLLBACK");return {ok:false,reason:"missing"};}
+    const t=q.rows[0];
+    if(userId!==t.sender_id && userId!==t.receiver_id){await db.query("ROLLBACK");return {ok:false,reason:"unauthorized"};}
+    if(t.status!=="pending"){await db.query("ROLLBACK");return {ok:false,reason:t.status};}
+    if(new Date(t.expires_at).getTime()<=Date.now()){await db.query("UPDATE axc_transfers SET status='expired' WHERE id=$1",[id]);await db.query("COMMIT");return {ok:false,reason:"expired"};}
+    if(action==="decline"){await db.query("UPDATE axc_transfers SET status='declined' WHERE id=$1",[id]);await db.query("COMMIT");return {ok:true,status:"declined"};}
+    const col=userId===t.sender_id?"sender_accepted":"receiver_accepted";
+    await db.query("UPDATE axc_transfers SET "+col+"=TRUE WHERE id=$1",[id]);
+    const a=await db.query("SELECT sender_accepted,receiver_accepted FROM axc_transfers WHERE id=$1",[id]);
+    if(!a.rows[0].sender_accepted||!a.rows[0].receiver_accepted){await db.query("COMMIT");return {ok:true,status:"waiting"};}
+    await db.query("INSERT INTO economy_accounts (discord_user_id) VALUES ($1),($2) ON CONFLICT DO NOTHING",[t.sender_id,t.receiver_id]);
+    const ac=await db.query("SELECT discord_user_id,balance FROM economy_accounts WHERE discord_user_id=ANY($1::text[]) ORDER BY discord_user_id FOR UPDATE",[[t.sender_id,t.receiver_id]]);
+    const sender=ac.rows.find(x=>x.discord_user_id===t.sender_id);
+    if(!sender||BigInt(sender.balance)<BigInt(t.amount)){await db.query("UPDATE axc_transfers SET status='insufficient_funds' WHERE id=$1",[id]);await db.query("COMMIT");return {ok:false,reason:"insufficient_funds"};}
+    await db.query("UPDATE economy_accounts SET balance=balance-$1 WHERE discord_user_id=$2",[t.amount,t.sender_id]);
+    await db.query("UPDATE economy_accounts SET balance=balance+$1 WHERE discord_user_id=$2",[t.amount,t.receiver_id]);
+    await db.query("UPDATE axc_transfers SET status='completed' WHERE id=$1",[id]);
+    await db.query("COMMIT");return {ok:true,status:"completed"};
+  } catch(e){await db.query("ROLLBACK");throw e;} finally{db.release();}
+}
+module.exports = { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, getEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, createTransfer, respondTransfer, startWebServer };
