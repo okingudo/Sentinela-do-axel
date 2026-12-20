@@ -311,7 +311,7 @@ client.on("messageCreate", async (message) => {
   if (command.toLowerCase() === ".setaxc") {
     if (!message.member.permissions.has(PermissionFlagsBits.Administrator)) return message.reply("❌ Apenas administradores podem usar este comando.");
     const target=message.mentions.users.first();
-    const amountText=message.content.trim().split(/\\s+/).find((x,i)=>i>0 && /^\\d+$/.test(x));
+    const amountText=message.content.trim().split(/\s+/).find((x,i)=>i>0 && /^\d+$/.test(x));
     const amount=Number(amountText);
     if(!target||target.bot||!Number.isSafeInteger(amount)||amount<1) return message.reply("❌ Use `.setaxc @usuário quantidade`.");
     try {
@@ -332,9 +332,9 @@ client.on("messageCreate", async (message) => {
 
 
   if (command.toLowerCase() === ".transferir") {
-    const args=message.content.trim().split(/\\s+/);
+    const args=message.content.trim().split(/\s+/);
     const target=message.mentions.users.first();
-    const nums=args.slice(1).filter(x=>/^\\d+$/.test(x)).map(Number);
+    const nums=args.slice(1).filter(x=>/^\d+$/.test(x)).map(Number);
     if(!target||target.bot||!nums.length) return message.reply("❌ Use `.transferir @usuário valor [expiração]`.");
     const amount=nums[0], expires=nums[1]??5;
     try {
@@ -447,7 +447,7 @@ client.on("messageCreate", async (message) => {
     const locking = command.toLowerCase() === ".lock";
     const limitRole = message.mentions.roles.first();
 
-    if (locking && message.content.trim().split(/\\s+/).length > 1 && !limitRole) {
+    if (locking && message.content.trim().split(/\s+/).length > 1 && !limitRole) {
       return message.reply("❌ Não encontrei esse cargo. Use `.lock @cargo` ou apenas `.lock`.");
     }
 
