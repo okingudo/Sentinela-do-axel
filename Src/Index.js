@@ -14,7 +14,7 @@ const {
   Routes,
   SlashCommandBuilder
 } = require("discord.js");
-const { createLink, getLinkedAccount, syncDiscordRoles, getEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, startWebServer } = require("./roblox");
+const { createLink, getLinkedAccount, syncDiscordRoles, getEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, createTransfer, respondTransfer, startWebServer } = require("./roblox");
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildVoiceStates],
@@ -316,6 +316,20 @@ client.on("messageCreate", async (message) => {
       console.error("Erro no comando .saldo:", error);
       return message.reply("❌ Não consegui consultar seu saldo agora.");
     }
+  }
+
+
+  if (command.toLowerCase() === ".transferir") {
+    const args=message.content.trim().split(/\\s+/);
+    const target=message.mentions.users.first();
+    const nums=args.slice(1).filter(x=>/^\\d+$/.test(x)).map(Number);
+    if(!target||target.bot||!nums.length) return message.reply("❌ Use `.transferir @usuário valor [expiração]`.");
+    const amount=nums[0], expires=nums[1]??5;
+    try {
+      const t=await createTransfer(message.author.id,target.id,amount,expires);
+      const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`transfer:accept:${t.id}`).setLabel("Aceitar transferência").setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId(`transfer:decline:${t.id}`).setLabel("Recusar").setStyle(ButtonStyle.Danger));
+      return message.reply({content:`💸 <@${message.author.id}> propôs transferir **⛁ ${amount.toLocaleString("pt-BR")} AXC** para <@${target.id}>. Os dois precisam aceitar. Expira em ${expires} minuto(s); nenhum saldo é descontado antes das duas confirmações.`,components:[row]});
+    } catch(e){return message.reply("❌ "+e.message);}
   }
 
   if (command.toLowerCase() === ".daily") {
@@ -625,6 +639,18 @@ client.on("interactionCreate", async (interaction) => {
       return interaction.editReply(`💰 **Sua carteira**\n\n⛁ **${balance.toLocaleString("pt-BR")} AXC**`);
     }
 
+
+    if (interaction.isChatInputCommand() && interaction.commandName === "transferir") {
+      await interaction.deferReply();
+      const target=interaction.options.getUser("usuario",true), amount=interaction.options.getInteger("valor",true), expires=interaction.options.getInteger("expiracao")??5;
+      if(target.bot) return interaction.editReply("❌ Não é possível transferir para bots.");
+      try {
+        const t=await createTransfer(interaction.user.id,target.id,amount,expires);
+        const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`transfer:accept:${t.id}`).setLabel("Aceitar transferência").setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId(`transfer:decline:${t.id}`).setLabel("Recusar").setStyle(ButtonStyle.Danger));
+        return interaction.editReply({content:`💸 <@${interaction.user.id}> propôs transferir **⛁ ${amount.toLocaleString("pt-BR")} AXC** para <@${target.id}>. Os dois precisam aceitar. Expira em ${expires} minuto(s); nenhum saldo é descontado antes das duas confirmações.`,components:[row]});
+      } catch(e){return interaction.editReply("❌ "+e.message);}
+    }
+
     if (interaction.isChatInputCommand() && interaction.commandName === "daily") {
       await interaction.deferReply();
       const result = await claimDaily(interaction.user.id);
@@ -824,6 +850,19 @@ client.on("interactionCreate", async (interaction) => {
     }
 
     if (!interaction.isButton()) return;
+
+    if (interaction.customId.startsWith("transfer:")) {
+      const [,action,id]=interaction.customId.split(":");
+      if(!["accept","decline"].includes(action)) return interaction.reply({content:"❌ Ação inválida.",ephemeral:true});
+      const result=await respondTransfer(id,interaction.user.id,action);
+      if(!result.ok) {
+        const msgs={missing:"Transferência não encontrada.",unauthorized:"Essa transferência não é sua.",expired:"Prazo encerrado. Nenhum AXC foi descontado.",insufficient_funds:"Saldo insuficiente no momento da conclusão. Nada foi transferido.",completed:"Transferência já concluída.",declined:"Transferência já recusada."};
+        return interaction.reply({content:"⏳ "+(msgs[result.reason]||"Transferência indisponível."),ephemeral:true});
+      }
+      if(result.status==="waiting") return interaction.update({content:interaction.message.content+`\\n✅ <@${interaction.user.id}> confirmou. Falta a outra pessoa.`,components:interaction.message.components});
+      return interaction.update({content:interaction.message.content+(result.status==="completed"?"\\n✅ **Transferência concluída!**":"\\n❌ **Transferência recusada. Nenhum AXC foi descontado.**"),components:[]});
+    }
+
     if (interaction.customId === "mission:claim") {
       await interaction.deferReply({ ephemeral: true });
       const result = await claimMissionRewards(interaction.user.id);
@@ -1006,6 +1045,10 @@ async function start() {
     new SlashCommandBuilder()
       .setName("daily")
       .setDescription("Resgate sua recompensa diária de Axecoins."),
+    new SlashCommandBuilder().setName("transferir").setDescription("Transfira AXC com confirmação dos dois usuários.")
+      .addUserOption(o=>o.setName("usuario").setDescription("Destinatário").setRequired(true))
+      .addIntegerOption(o=>o.setName("valor").setDescription("Quantidade de AXC").setMinValue(1).setRequired(true))
+      .addIntegerOption(o=>o.setName("expiracao").setDescription("Prazo em minutos (1 a 30; padrão 5)").setMinValue(1).setMaxValue(30).setRequired(false)),
     new SlashCommandBuilder()
       .setName("limpar")
       .setDescription("Apaga uma quantidade de mensagens recentes do canal.")
