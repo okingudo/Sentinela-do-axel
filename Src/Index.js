@@ -859,8 +859,22 @@ client.on("interactionCreate", async (interaction) => {
         const msgs={missing:"Transferência não encontrada.",unauthorized:"Essa transferência não é sua.",expired:"Prazo encerrado. Nenhum AXC foi descontado.",insufficient_funds:"Saldo insuficiente no momento da conclusão. Nada foi transferido.",completed:"Transferência já concluída.",declined:"Transferência já recusada."};
         return interaction.reply({content:"⏳ "+(msgs[result.reason]||"Transferência indisponível."),ephemeral:true});
       }
-      if(result.status==="waiting") return interaction.update({content:interaction.message.content+`\\n✅ <@${interaction.user.id}> confirmou. Falta a outra pessoa.`,components:interaction.message.components});
-      return interaction.update({content:interaction.message.content+(result.status==="completed"?"\\n✅ **Transferência concluída!**":"\\n❌ **Transferência recusada. Nenhum AXC foi descontado.**"),components:[]});
+      if(result.status==="waiting") return interaction.update({content:interaction.message.content+`\n✅ <@${interaction.user.id}> confirmou. Falta a outra pessoa.`,components:interaction.message.components});
+      if(result.status==="completed") {
+        const mentions=[...interaction.message.content.matchAll(/<@(\\d+)>/g)].map(match=>match[1]);
+        const amount=interaction.message.content.match(/⛁ ([\\d.]+) AXC/)?.[1] || "—";
+        const embed=new EmbedBuilder()
+          .setColor(0x2ECC71)
+          .setTitle("💸 Transferência de AXC")
+          .addFields(
+            {name:"Remetente",value:mentions[0]?`<@${mentions[0]}>`:"Não identificado",inline:true},
+            {name:"Destinatário",value:mentions[1]?`<@${mentions[1]}>`:"Não identificado",inline:true},
+            {name:"Valor",value:`⛁ ${amount} AXC`,inline:false}
+          )
+          .setDescription("✅ **Transferência concluída**\n\nOs dois usuários confirmaram.");
+        return interaction.update({content:"",embeds:[embed],components:[]});
+      }
+      return interaction.update({content:interaction.message.content+"\n❌ **Transferência recusada. Nenhum AXC foi descontado.**",components:[]});
     }
 
     if (interaction.customId === "mission:claim") {
