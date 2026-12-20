@@ -14,7 +14,7 @@ const {
   Routes,
   SlashCommandBuilder
 } = require("discord.js");
-const { createLink, getLinkedAccount, syncDiscordRoles, getEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, createTransfer, respondTransfer, startWebServer } = require("./roblox");
+const { createLink, getLinkedAccount, syncDiscordRoles, getEconomyBalance, addEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, createTransfer, respondTransfer, startWebServer } = require("./roblox");
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions, GatewayIntentBits.GuildVoiceStates],
@@ -306,6 +306,18 @@ client.on("messageCreate", async (message) => {
       console.error("Erro em .missao:", error);
       return message.reply("❌ Não consegui carregar suas missões agora.");
     }
+  }
+
+  if (command.toLowerCase() === ".addaxc") {
+    if (!message.member.permissions.has(PermissionFlagsBits.Administrator)) return message.reply("❌ Apenas administradores podem usar este comando.");
+    const target=message.mentions.users.first();
+    const amountText=message.content.trim().split(/\\s+/).find((x,i)=>i>0 && /^\\d+$/.test(x));
+    const amount=Number(amountText);
+    if(!target||target.bot||!Number.isSafeInteger(amount)||amount<1) return message.reply("❌ Use `.addaxc @usuário quantidade`.");
+    try {
+      const balance=await addEconomyBalance(target.id,amount);
+      return message.reply(`✅ Foram adicionados **⛁ ${amount.toLocaleString("pt-BR")} AXC** à carteira de <@${target.id}>.\n💰 Saldo atual: **${balance.toLocaleString("pt-BR")} AXC**`);
+    } catch(error) { console.error("Erro em .addaxc:",error); return message.reply("❌ Não consegui adicionar AXC agora."); }
   }
 
   if (command.toLowerCase() === ".saldo") {
@@ -631,6 +643,18 @@ client.on("interactionCreate", async (interaction) => {
         await interaction.followUp({ content: part, ephemeral: true });
       }
       return;
+    }
+
+    if (interaction.isChatInputCommand() && interaction.commandName === "addaxc") {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return interaction.reply({content:"❌ Apenas administradores podem usar este comando.",ephemeral:true});
+      await interaction.deferReply({ephemeral:true});
+      const target=interaction.options.getUser("usuario",true);
+      const amount=interaction.options.getInteger("quantidade",true);
+      if(target.bot) return interaction.editReply("❌ Não é possível adicionar AXC a bots.");
+      try {
+        const balance=await addEconomyBalance(target.id,amount);
+        return interaction.editReply(`✅ Foram adicionados **⛁ ${amount.toLocaleString("pt-BR")} AXC** à carteira de <@${target.id}>.\n💰 Saldo atual: **${balance.toLocaleString("pt-BR")} AXC**`);
+      } catch(error) { console.error("Erro em /addaxc:",error); return interaction.editReply("❌ Não consegui adicionar AXC agora."); }
     }
 
     if (interaction.isChatInputCommand() && interaction.commandName === "saldo") {
@@ -1058,6 +1082,12 @@ async function start() {
       .setName("listar-cargos")
       .setDescription("Lista todos os cargos do servidor e seus IDs.")
       .setDefaultMemberPermissions(PermissionFlagsBits.ManageRoles),
+    new SlashCommandBuilder()
+      .setName("addaxc")
+      .setDescription("Adiciona AXC à carteira de um usuário (somente administradores).")
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+      .addUserOption(o=>o.setName("usuario").setDescription("Usuário que receberá AXC").setRequired(true))
+      .addIntegerOption(o=>o.setName("quantidade").setDescription("Quantidade de AXC").setMinValue(1).setRequired(true)),
     new SlashCommandBuilder()
       .setName("saldo")
       .setDescription("Veja seu saldo de Axecoins."),
