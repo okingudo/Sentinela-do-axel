@@ -308,6 +308,17 @@ async function addEconomyBalance(discordUserId, amount) {
   return Number(result.rows[0].balance);
 }
 
+async function removeEconomyBalance(discordUserId, amount) {
+  await ensureDatabase();
+  if (!Number.isSafeInteger(amount) || amount < 1) throw new Error("A quantidade deve ser um inteiro positivo.");
+  const result = await pool.query(
+    "UPDATE economy_accounts SET balance = balance - $2 WHERE discord_user_id = $1 AND balance >= $2 RETURNING balance",
+    [discordUserId, amount]
+  );
+  if (!result.rows.length) throw new Error("Saldo insuficiente para remover essa quantidade.");
+  return Number(result.rows[0].balance);
+}
+
 async function getEconomyBalance(discordUserId) {
   await ensureDatabase();
   await pool.query(
@@ -512,4 +523,4 @@ async function respondTransfer(id, userId, action) {
     await db.query("COMMIT");return {ok:true,status:"completed"};
   } catch(e){await db.query("ROLLBACK");throw e;} finally{db.release();}
 }
-module.exports = { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, addEconomyBalance, getEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, createTransfer, respondTransfer, startWebServer };
+module.exports = { createLink, getLinkedAccount, syncDiscordRoles, unlinkAccount, addEconomyBalance, removeEconomyBalance, getEconomyBalance, claimDaily, getDailyMissions, addMissionProgress, claimMissionRewards, createTransfer, respondTransfer, startWebServer };
