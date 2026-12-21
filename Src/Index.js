@@ -319,11 +319,6 @@ client.on("guildMemberAdd", async (member) => {
 client.once("clientReady", async () => {
   console.log(`Sentinela iniciado como ${client.user.tag}`);
   try {
-    const guild = await client.guilds.fetch(process.env.DISCORD_GUILD_ID);
-    const role = await guild.roles.fetch("1583589943953858611");
-    if (!role) throw new Error("Cargo ADM-G não encontrado.");
-    await role.edit({ name: "[ADM-G] Administrador Geral", color: 0x8799ae, reason: "Atualização temporária solicitada pelo administrador" });
-    console.log("Cargo ADM-G renomeado e cor atualizada.");
     await publishOrUpdatePanel();
     await publishOrUpdateInfoPanel();
   } catch (error) {
