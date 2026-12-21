@@ -1069,8 +1069,17 @@ client.on("interactionCreate", async (interaction) => {
         return interaction.editReply("❌ " + sync.message);
       }
 
+      const nickname = `${sync.rankPrefix} ${sync.username}`.slice(0, 32);
+      let nicknameUpdated = true;
+      try {
+        await sync.member.setNickname(nickname, "Atualização manual da patente Roblox");
+      } catch (error) {
+        nicknameUpdated = false;
+        console.error("Erro ao atualizar apelido do membro:", error);
+      }
+
       return interaction.editReply(
-        `✅ Patente atualizada! Sua conta **${sync.username}** está na patente **${sync.rankName}** e seus cargos foram sincronizados.`
+        `✅ Patente atualizada! Sua conta **${sync.username}** está na patente **${sync.rankName}** e seus cargos foram sincronizados.${nicknameUpdated ? `\n🏷️ Apelido atualizado para **${nickname}**.` : "\n⚠️ Os cargos foram atualizados, mas não consegui alterar seu apelido. Verifique a permissão Gerenciar apelidos e a posição do cargo do bot."}`
       );
     }
 
