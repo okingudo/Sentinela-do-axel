@@ -177,8 +177,7 @@ async function syncDiscordRoles(discordUserId, guild) {
   if (rolesToRemove.size) await member.roles.remove(rolesToRemove);
   await member.roles.add(String(targetRoleId));
 
-  const rankEntry = Object.keys(roleMap).find((entry) => entry.endsWith(` ${rankName}`));
-  const rankPrefix = rankEntry ? rankEntry.slice(0, rankEntry.indexOf(" ")) : "";
+  const rankPrefix = rankName.match(/^\[[^\]]+\]/)?.[0] || "";
 
   return {
     ok: true,
