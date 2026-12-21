@@ -381,6 +381,55 @@ client.on("messageCreate", async (message) => {
     }
   }
 
+  if (command.toLowerCase() === ".cdp") {
+    const apiKey = process.env.CDP_BOT_API_KEY;
+    if (!apiKey) return message.reply("⚙️ A consulta de CDP não está configurada no bot.");
+
+    try {
+      const nick = await getLinkedAccount(message.author.id);
+      if (!nick) return message.reply("❌ Você ainda não vinculou sua conta Roblox. Use **/verificar** primeiro.");
+
+      const response = await fetch(
+        `https://eb-do-axel-api.onrender.com/api/cdp/consulta?nick=${encodeURIComponent(nick)}`,
+        { headers: { Authorization: `Bearer ${apiKey}` } }
+      );
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data.sucesso) {
+        const messages = {
+          400: "Nickname inválido.",
+          401: "A chave de acesso da consulta não foi aceita. Confira as variáveis no Render.",
+          404: "Jogador não encontrado no Roblox.",
+          502: "O Roblox não respondeu à consulta."
+        };
+        return message.reply(messages[response.status] || "❌ Não foi possível consultar a CDP agora.");
+      }
+
+      let result;
+      if (!data.emCdp) {
+        result = `✅ **${data.jogador}** não está cumprindo CDP no momento.`;
+      } else {
+        const end = new Date(data.fim);
+        const remainingMs = Math.max(0, end.getTime() - Date.now());
+        const totalMinutes = Math.ceil(remainingMs / 60000);
+        const days = Math.floor(totalMinutes / 1440);
+        const hours = Math.floor((totalMinutes % 1440) / 60);
+        const minutes = totalMinutes % 60;
+        const remaining = [
+          days ? `${days}d` : null,
+          hours ? `${hours}h` : null,
+          minutes ? `${minutes}min` : null
+        ].filter(Boolean).join(" ") || "menos de 1min";
+        result = `⛔ **${data.jogador} está cumprindo CDP.**\n🕒 Término: <t:${Math.floor(end.getTime() / 1000)}:F>\n⏳ Tempo restante: **${remaining}**`;
+      }
+
+      await message.author.send(result);
+      return message.reply("📩 Enviei sua consulta de CDP na sua mensagem privada.");
+    } catch (error) {
+      console.error("Erro no comando .cdp:", error);
+      return message.reply("❌ Não consegui consultar a CDP. Confira se suas mensagens privadas estão abertas e tente novamente.");
+    }
+  }
 
   if (command.toLowerCase() === ".transferir") {
     const args=message.content.trim().split(/\s+/);
