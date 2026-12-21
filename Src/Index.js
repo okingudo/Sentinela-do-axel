@@ -730,7 +730,11 @@ client.on("interactionCreate", async (interaction) => {
         return interaction.editReply("⚙️ A consulta de CDP não está configurada no bot.");
       }
 
-      const nick = interaction.options.getString("nick", true).trim();
+      const nick = await getLinkedAccount(interaction.user.id);
+      if (!nick) {
+        return interaction.editReply("❌ Você ainda não vinculou sua conta Roblox. Use **/verificar** primeiro.");
+      }
+
       try {
         const response = await fetch(
           `https://eb-do-axel-api.onrender.com/api/cdp/consulta?nick=${encodeURIComponent(nick)}`,
@@ -1213,12 +1217,7 @@ async function start() {
       .setDescription("Veja seu saldo de Axecoins."),
     new SlashCommandBuilder()
       .setName("cdp")
-      .setDescription("Consulta se um jogador está cumprindo CDP.")
-      .addStringOption(option =>
-        option.setName("nick")
-          .setDescription("Nickname da conta Roblox")
-          .setRequired(true)
-      ),
+      .setDescription("Consulte sua própria situação de CDP."),
     new SlashCommandBuilder()
       .setName("daily")
       .setDescription("Resgate sua recompensa diária de Axecoins."),
