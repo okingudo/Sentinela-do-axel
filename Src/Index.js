@@ -665,6 +665,39 @@ client.on("messageCreate", async (message) => {
     }
   }
 
+  if (command.toLowerCase() === ".bofetada") {
+    const target = message.mentions.users.first();
+    if (!target) return message.reply("👋 Marque alguém para dar uma bofetada. Exemplo: `.bofetada @usuário`");
+    if (target.id === message.author.id) return message.reply("KKKK, vai dar bofetada em si mesmo? 💀");
+    if (target.bot && target.id === client.user.id) return message.reply("No Sentinela não, pô. 😭");
+
+    try {
+      const response = await fetch("https://nekos.best/api/v2/slap", {
+        headers: { "User-Agent": "SentinelaDoAxel (https://github.com/okingudo/Sentinela-do-axel)" }
+      });
+      if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
+      const data = await response.json();
+      const imageUrl = data.results?.[0]?.url;
+      const animeName = data.results?.[0]?.anime_name;
+      if (!imageUrl) throw new Error("A API não retornou uma imagem.");
+
+      const button = new ButtonBuilder()
+        .setCustomId(`slap:reply:${message.author.id}:${target.id}:1:${Date.now()}`)
+        .setLabel("Retribuir bofetada").setEmoji("👋").setStyle(ButtonStyle.Primary);
+      const sourceButton = new ButtonBuilder()
+        .setCustomId(`anime:source:${encodeURIComponent(animeName || "")}`)
+        .setLabel("Fonte da imagem").setEmoji("📺").setStyle(ButtonStyle.Secondary);
+      const row = new ActionRowBuilder().addComponents(button, sourceButton);
+      const embed = new EmbedBuilder().setColor(0xE57373)
+        .setDescription(`👋 **${message.author}** deu uma bofetada em **${target}**!`)
+        .setImage(imageUrl).setFooter({ text: "A bofetada pode ser retribuída por até 5 minutos." });
+      return message.reply({ embeds: [embed], components: [row] });
+    } catch (error) {
+      console.error("Erro no comando .bofetada:", error);
+      return message.reply("❌ Não consegui carregar uma imagem de bofetada agora. Tente novamente daqui a pouco.");
+    }
+  }
+
   if (command.toLowerCase() !== ".beijar") return;
 
   const target = message.mentions.users.first();
@@ -1051,6 +1084,34 @@ client.on("interactionCreate", async (interaction) => {
       return interaction.editReply({ embeds: [embed], components: [row] });
     }
 
+    if (interaction.isChatInputCommand() && interaction.commandName === "bofetada") {
+      const target = interaction.options.getUser("usuario", true);
+      if (target.id === interaction.user.id) return interaction.reply({ content: "KKKK, vai dar bofetada em si mesmo? 💀", ephemeral: true });
+      if (target.id === interaction.client.user.id) return interaction.reply({ content: "No Sentinela não, pô. 😭", ephemeral: true });
+
+      await interaction.deferReply();
+      const response = await fetch("https://nekos.best/api/v2/slap", {
+        headers: { "User-Agent": "SentinelaDoAxel (https://github.com/okingudo/Sentinela-do-axel)" }
+      });
+      if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
+      const data = await response.json();
+      const imageUrl = data.results?.[0]?.url;
+      const animeName = data.results?.[0]?.anime_name;
+      if (!imageUrl) throw new Error("A API não retornou uma imagem.");
+
+      const button = new ButtonBuilder()
+        .setCustomId(`slap:reply:${interaction.user.id}:${target.id}:1:${Date.now()}`)
+        .setLabel("Retribuir bofetada").setEmoji("👋").setStyle(ButtonStyle.Primary);
+      const sourceButton = new ButtonBuilder()
+        .setCustomId(`anime:source:${encodeURIComponent(animeName || "")}`)
+        .setLabel("Fonte da imagem").setEmoji("📺").setStyle(ButtonStyle.Secondary);
+      const row = new ActionRowBuilder().addComponents(button, sourceButton);
+      const embed = new EmbedBuilder().setColor(0xE57373)
+        .setDescription(`👋 **${interaction.user}** deu uma bofetada em **${target}**!`)
+        .setImage(imageUrl).setFooter({ text: "A bofetada pode ser retribuída por até 5 minutos." });
+      return interaction.editReply({ embeds: [embed], components: [row] });
+    }
+
     if (!interaction.isButton()) return;
 
     if (interaction.customId.startsWith("transfer:")) {
@@ -1101,6 +1162,42 @@ client.on("interactionCreate", async (interaction) => {
         ? `📺 **Anime:** ${animeName}`
         : "❌ A fonte não informou de qual anime é esta imagem.";
       return interaction.reply({ content: details, ephemeral: true });
+    }
+
+    if (interaction.customId.startsWith("slap:reply:")) {
+      const [, , senderId, receiverId, countText, timestampText] = interaction.customId.split(":");
+      const count = Number(countText);
+      const startedAt = Number(timestampText);
+      if (interaction.user.id !== receiverId) {
+        return interaction.reply({ content: "Essa bofetada é para a pessoa mencionada, não para você. 😅", ephemeral: true });
+      }
+      if (!Number.isFinite(startedAt) || Date.now() - startedAt > 5 * 60 * 1000) {
+        return interaction.reply({ content: "⏰ O prazo de 5 minutos para retribuir essa bofetada acabou!", ephemeral: true });
+      }
+
+      await interaction.deferUpdate();
+      const response = await fetch("https://nekos.best/api/v2/slap", {
+        headers: { "User-Agent": "SentinelaDoAxel (https://github.com/okingudo/Sentinela-do-axel)" }
+      });
+      if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
+      const data = await response.json();
+      const imageUrl = data.results?.[0]?.url;
+      const animeName = data.results?.[0]?.anime_name;
+      if (!imageUrl) throw new Error("A API não retornou uma imagem.");
+
+      const nextCount = count + 1;
+      const nextButton = new ButtonBuilder()
+        .setCustomId(`slap:reply:${receiverId}:${senderId}:${nextCount}:${Date.now()}`)
+        .setLabel("Retribuir bofetada").setEmoji("👋").setStyle(ButtonStyle.Primary);
+      const sourceButton = new ButtonBuilder()
+        .setCustomId(`anime:source:${encodeURIComponent(animeName || "")}`)
+        .setLabel("Fonte da imagem").setEmoji("📺").setStyle(ButtonStyle.Secondary);
+      const nextRow = new ActionRowBuilder().addComponents(nextButton, sourceButton);
+      const embed = new EmbedBuilder().setColor(0xE57373)
+        .setDescription(`👋 **<@${receiverId}>** retribuiu a bofetada em **<@${senderId}>**!\\n\\n**Sequência: ${nextCount}x🔥**`)
+        .setImage(imageUrl).setFooter({ text: "Agora a outra pessoa pode retribuir em até 5 minutos." });
+      await interaction.message.edit({ embeds: [embed], components: [nextRow] });
+      return;
     }
 
     if (interaction.customId.startsWith("hug:reply:")) {
@@ -1359,6 +1456,14 @@ async function start() {
       .addUserOption(option =>
         option.setName("usuario")
           .setDescription("Pessoa que receberá o beijo")
+          .setRequired(true)
+      ),
+    new SlashCommandBuilder()
+      .setName("bofetada")
+      .setDescription("Dê uma bofetada em alguém.")
+      .addUserOption(option =>
+        option.setName("usuario")
+          .setDescription("Pessoa que receberá a bofetada")
           .setRequired(true)
       ),
     new SlashCommandBuilder()
