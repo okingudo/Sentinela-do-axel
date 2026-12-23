@@ -1098,7 +1098,7 @@ client.on("interactionCreate", async (interaction) => {
       const encodedAnime = interaction.customId.slice("anime:source:".length);
       const animeName = decodeURIComponent(encodedAnime);
       const details = animeName
-        ? `📺 **Anime:** ${animeName}\n🎬 **Temporada:** não informada pela fonte\n📄 **Episódio:** não informado pela fonte`
+        ? `📺 **Anime:** ${animeName}`
         : "❌ A fonte não informou de qual anime é esta imagem.";
       return interaction.reply({ content: details, ephemeral: true });
     }
