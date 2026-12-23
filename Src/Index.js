@@ -638,6 +638,7 @@ client.on("messageCreate", async (message) => {
       if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
       const data = await response.json();
       const imageUrl = data.results?.[0]?.url;
+      const animeName = data.results?.[0]?.anime_name;
       if (!imageUrl) throw new Error("A API não retornou uma imagem.");
 
       const button = new ButtonBuilder()
@@ -645,7 +646,12 @@ client.on("messageCreate", async (message) => {
         .setLabel("Retribuir abraço")
         .setEmoji("🫂")
         .setStyle(ButtonStyle.Primary);
-      const row = new ActionRowBuilder().addComponents(button);
+      const sourceButton = new ButtonBuilder()
+        .setCustomId(`anime:source:${encodeURIComponent(animeName || "")}`)
+        .setLabel("Fonte da imagem")
+        .setEmoji("📺")
+        .setStyle(ButtonStyle.Secondary);
+      const row = new ActionRowBuilder().addComponents(button, sourceButton);
       const embed = new EmbedBuilder()
         .setColor(0x90CAF9)
         .setDescription(`🫂 **${message.author}** deu um abraço em **${target}**!\n\n💙 **Sequência: 1 abraço**`)
@@ -679,6 +685,7 @@ client.on("messageCreate", async (message) => {
     if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
     const data = await response.json();
     const imageUrl = data.results?.[0]?.url;
+    const animeName = data.results?.[0]?.anime_name;
     if (!imageUrl) throw new Error("A API não retornou uma imagem.");
 
     const button = new ButtonBuilder()
@@ -985,6 +992,7 @@ client.on("interactionCreate", async (interaction) => {
       if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
       const data = await response.json();
       const imageUrl = data.results?.[0]?.url;
+      const animeName = data.results?.[0]?.anime_name;
       if (!imageUrl) throw new Error("A API não retornou uma imagem.");
 
       const button = new ButtonBuilder()
@@ -1018,6 +1026,7 @@ client.on("interactionCreate", async (interaction) => {
       if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
       const data = await response.json();
       const imageUrl = data.results?.[0]?.url;
+      const animeName = data.results?.[0]?.anime_name;
       if (!imageUrl) throw new Error("A API não retornou uma imagem.");
 
       const button = new ButtonBuilder()
@@ -1078,6 +1087,15 @@ client.on("interactionCreate", async (interaction) => {
       return interaction.editReply(`🎉 Você resgatou **⛁ ${result.reward.toLocaleString("pt-BR")} AXC**!\n💰 Saldo atual: **${result.balance.toLocaleString("pt-BR")} AXC**`);
     }
 
+    if (interaction.customId.startsWith("anime:source:")) {
+      const encodedAnime = interaction.customId.slice("anime:source:".length);
+      const animeName = decodeURIComponent(encodedAnime);
+      const details = animeName
+        ? `📺 **Anime:** ${animeName}\n🎬 **Temporada:** não informada pela fonte\n📄 **Episódio:** não informado pela fonte`
+        : "❌ A fonte não informou de qual anime é esta imagem.";
+      return interaction.reply({ content: details, ephemeral: true });
+    }
+
     if (interaction.customId.startsWith("hug:reply:")) {
       const [, , senderId, receiverId, countText, timestampText] = interaction.customId.split(":");
       const count = Number(countText);
@@ -1097,6 +1115,7 @@ client.on("interactionCreate", async (interaction) => {
       if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
       const data = await response.json();
       const imageUrl = data.results?.[0]?.url;
+      const animeName = data.results?.[0]?.anime_name;
       if (!imageUrl) throw new Error("A API não retornou uma imagem.");
 
       const nextCount = count + 1;
@@ -1105,7 +1124,8 @@ client.on("interactionCreate", async (interaction) => {
         .setLabel("Retribuir abraço")
         .setEmoji("🫂")
         .setStyle(ButtonStyle.Primary);
-      const nextRow = new ActionRowBuilder().addComponents(nextButton);
+      const sourceButton = new ButtonBuilder().setCustomId(`anime:source:${encodeURIComponent(animeName || "")}`).setLabel("Fonte da imagem").setEmoji("📺").setStyle(ButtonStyle.Secondary);
+      const nextRow = new ActionRowBuilder().addComponents(nextButton, sourceButton);
       const embed = new EmbedBuilder()
         .setColor(0x90CAF9)
         .setDescription(`🫂 **<@${receiverId}>** retribuiu o abraço de **<@${senderId}>**!\n\n💙 **Sequência: ${nextCount} ${nextCount === 1 ? "abraço" : "abraços"}**`)
@@ -1135,6 +1155,7 @@ client.on("interactionCreate", async (interaction) => {
       if (!response.ok) throw new Error(`NEKOSBEST respondeu com status ${response.status}`);
       const data = await response.json();
       const imageUrl = data.results?.[0]?.url;
+      const animeName = data.results?.[0]?.anime_name;
       if (!imageUrl) throw new Error("A API não retornou uma imagem.");
 
       await addMissionProgress(senderId, "kissback", 1);
@@ -1144,7 +1165,8 @@ client.on("interactionCreate", async (interaction) => {
         .setLabel("Retribuir beijo")
         .setEmoji("💋")
         .setStyle(ButtonStyle.Primary);
-      const nextRow = new ActionRowBuilder().addComponents(nextButton);
+      const sourceButton = new ButtonBuilder().setCustomId(`anime:source:${encodeURIComponent(animeName || "")}`).setLabel("Fonte da imagem").setEmoji("📺").setStyle(ButtonStyle.Secondary);
+      const nextRow = new ActionRowBuilder().addComponents(nextButton, sourceButton);
 
       const embed = new EmbedBuilder()
         .setColor(0xF48FB1)
