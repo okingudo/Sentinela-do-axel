@@ -693,7 +693,12 @@ client.on("messageCreate", async (message) => {
       .setLabel("Retribuir beijo")
       .setEmoji("💋")
       .setStyle(ButtonStyle.Primary);
-    const row = new ActionRowBuilder().addComponents(button);
+    const sourceButton = new ButtonBuilder()
+      .setCustomId(`anime:source:${encodeURIComponent(animeName || "")}`)
+      .setLabel("Fonte da imagem")
+      .setEmoji("📺")
+      .setStyle(ButtonStyle.Secondary);
+    const row = new ActionRowBuilder().addComponents(button, sourceButton);
 
     const embed = new EmbedBuilder()
       .setColor(0xF48FB1)
@@ -1000,7 +1005,8 @@ client.on("interactionCreate", async (interaction) => {
         .setLabel("Retribuir abraço")
         .setEmoji("🫂")
         .setStyle(ButtonStyle.Primary);
-      const row = new ActionRowBuilder().addComponents(button);
+      const sourceButton = new ButtonBuilder().setCustomId(`anime:source:${encodeURIComponent(animeName || "")}`).setLabel("Fonte da imagem").setEmoji("📺").setStyle(ButtonStyle.Secondary);
+      const row = new ActionRowBuilder().addComponents(button, sourceButton);
       const embed = new EmbedBuilder()
         .setColor(0x90CAF9)
         .setDescription(`🫂 **${interaction.user}** deu um abraço em **${target}**!\n\n💙 **Sequência: 1 abraço**`)
@@ -1034,7 +1040,8 @@ client.on("interactionCreate", async (interaction) => {
         .setLabel("Retribuir beijo")
         .setEmoji("💋")
         .setStyle(ButtonStyle.Primary);
-      const row = new ActionRowBuilder().addComponents(button);
+      const sourceButton = new ButtonBuilder().setCustomId(`anime:source:${encodeURIComponent(animeName || "")}`).setLabel("Fonte da imagem").setEmoji("📺").setStyle(ButtonStyle.Secondary);
+      const row = new ActionRowBuilder().addComponents(button, sourceButton);
       const embed = new EmbedBuilder()
         .setColor(0xF48FB1)
         .setDescription(`💋 **${interaction.user}** deu um beijo em **${target}**!\n\n🔥 **Sequência: 1 beijo**`)
