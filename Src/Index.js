@@ -654,7 +654,7 @@ client.on("messageCreate", async (message) => {
       const row = new ActionRowBuilder().addComponents(button, sourceButton);
       const embed = new EmbedBuilder()
         .setColor(0x90CAF9)
-        .setDescription(`🫂 **${message.author}** deu um abraço em **${target}**!\n\n💙 **Sequência: 1 abraço**`)
+        .setDescription(`🫂 **${message.author}** deu um abraço em **${target}**`)
         .setImage(imageUrl)
         .setFooter({ text: "O abraço pode ser retribuído por até 5 minutos." });
 
@@ -702,7 +702,7 @@ client.on("messageCreate", async (message) => {
 
     const embed = new EmbedBuilder()
       .setColor(0xF48FB1)
-      .setDescription(`💋 **${message.author}** deu um beijo em **${target}**!\n\n🔥 **Sequência: 1 beijo**`)
+      .setDescription(`💋 **${message.author}** deu um beijo em **${target}**!`)
       .setImage(imageUrl)
       .setFooter({ text: "O beijo pode ser retribuído por até 5 minutos." });
 
@@ -1009,7 +1009,7 @@ client.on("interactionCreate", async (interaction) => {
       const row = new ActionRowBuilder().addComponents(button, sourceButton);
       const embed = new EmbedBuilder()
         .setColor(0x90CAF9)
-        .setDescription(`🫂 **${interaction.user}** deu um abraço em **${target}**!\n\n💙 **Sequência: 1 abraço**`)
+        .setDescription(`🫂 **${interaction.user}** deu um abraço em **${target}**`)
         .setImage(imageUrl)
         .setFooter({ text: "O abraço pode ser retribuído por até 5 minutos." });
 
@@ -1044,7 +1044,7 @@ client.on("interactionCreate", async (interaction) => {
       const row = new ActionRowBuilder().addComponents(button, sourceButton);
       const embed = new EmbedBuilder()
         .setColor(0xF48FB1)
-        .setDescription(`💋 **${interaction.user}** deu um beijo em **${target}**!\n\n🔥 **Sequência: 1 beijo**`)
+        .setDescription(`💋 **${interaction.user}** deu um beijo em **${target}**!`)
         .setImage(imageUrl)
         .setFooter({ text: "O beijo pode ser retribuído por até 5 minutos." });
 
