@@ -1135,7 +1135,7 @@ client.on("interactionCreate", async (interaction) => {
       const nextRow = new ActionRowBuilder().addComponents(nextButton, sourceButton);
       const embed = new EmbedBuilder()
         .setColor(0x90CAF9)
-        .setDescription(`🫂 **<@${receiverId}>** retribuiu o abraço de **<@${senderId}>**!\n\n💙 **Sequência: ${nextCount} ${nextCount === 1 ? "abraço" : "abraços"}**`)
+        .setDescription(`🫂 **<@${receiverId}>** retribuiu o abraço em **<@${senderId}>**!\n\n**Sequência: ${nextCount}x🔥**`)
         .setImage(imageUrl)
         .setFooter({ text: "Agora a outra pessoa pode retribuir em até 5 minutos." });
 
@@ -1177,7 +1177,7 @@ client.on("interactionCreate", async (interaction) => {
 
       const embed = new EmbedBuilder()
         .setColor(0xF48FB1)
-        .setDescription(`💋 **<@${receiverId}>** retribuiu o beijo de **<@${senderId}>**!\n\n🔥 **Sequência: ${nextCount} ${nextCount === 1 ? "beijo" : "beijos"}**`)
+        .setDescription(`💋 **<@${receiverId}>** retribuiu o beijo em **<@${senderId}>**!\n\n**Sequência: ${nextCount}x🔥**`)
         .setImage(imageUrl)
         .setFooter({ text: "Agora a outra pessoa pode retribuir em até 5 minutos." });
 
