@@ -1507,15 +1507,57 @@ const VALDORIA_ROLES = [
   "Trabalhador", "Comerciante", "Minerador", "Agricultor", "Construtor", "Soldado", "Guarda",
   "Embaixador", "Diplomata", "Jogador", "Bots"
 ];
+
+// type: "forum" cria fórum; "readonly" permite visualizar, mas só a equipe publica;
+// "text" permite conversa normal; "voice" cria canal de voz.
 const VALDORIA_LAYOUT = [
-  { name: "📌 INFORMAÇÕES", channels: ["boas-vindas", "regras", "anúncios", "como-jogar", "informações-do-servidor"] },
-  { name: "🌍 NAÇÕES", channels: ["registro-de-nações", "mapa-de-valdória", "territórios", "cidadania", "governantes"] },
-  { name: "⚖️ GOVERNO E JUSTIÇA", channels: ["leis-e-decretos", "tribunal", "denúncias", "prisões"] },
-  { name: "⚔️ GUERRAS E DIPLOMACIA", channels: ["declarações-de-guerra", "tratados-e-alianças", "negociações", "resultados-de-guerras"] },
-  { name: "💰 ECONOMIA", channels: ["mercado", "comércio", "empregos", "banco", "impostos"] },
-  { name: "🏛️ ADMINISTRAÇÃO", channels: ["comunicados-da-administração", "suporte", "sugestões", "relatórios"] },
-  { name: "💬 COMUNIDADE", channels: ["chat-geral", "mídia", "prints-e-construções", "conversa-minecraft"] },
+  { name: "📌 INFORMAÇÕES", channels: [
+    { name: "boas-vindas", type: "readonly" },
+    { name: "regras", type: "readonly" },
+    { name: "anúncios", type: "readonly" },
+    { name: "como-jogar", type: "readonly" },
+    { name: "informações-do-servidor", type: "readonly" }
+  ]},
+  { name: "🌍 NAÇÕES", channels: [
+    { name: "registro-de-nações", type: "forum" },
+    { name: "mapa-de-valdória", type: "readonly" },
+    { name: "territórios", type: "forum" },
+    { name: "governantes", type: "readonly" }
+  ]},
+  { name: "⚖️ GOVERNO E JUSTIÇA", channels: [
+    { name: "leis-e-decretos", type: "readonly" },
+    { name: "tribunal", type: "forum" },
+    { name: "denúncias", type: "forum" },
+    { name: "prisões", type: "readonly" }
+  ]},
+  { name: "⚔️ GUERRAS E DIPLOMACIA", channels: [
+    { name: "declarações-de-guerra", type: "forum" },
+    { name: "tratados-e-alianças", type: "forum" },
+    { name: "negociações", type: "text" },
+    { name: "resultados-de-guerras", type: "readonly" }
+  ]},
+  { name: "💰 ECONOMIA", channels: [
+    { name: "comércio", type: "forum" },
+    { name: "empregos", type: "forum" },
+    { name: "banco", type: "readonly" },
+    { name: "impostos", type: "readonly" }
+  ]},
+  { name: "🏛️ ADMINISTRAÇÃO", channels: [
+    { name: "suporte", type: "text" },
+    { name: "sugestões", type: "forum" }
+  ]},
+  { name: "💬 COMUNIDADE", channels: [
+    { name: "chat-geral", type: "text" },
+    { name: "mídia", type: "text" },
+    { name: "prints-e-construções", type: "text" },
+    { name: "conversa-minecraft", type: "text" }
+  ]},
   { name: "🔊 VOZ", voice: ["Geral", "Reuniões", "Negociações", "Sala dos Governantes"] }
+];
+
+const VALDORIA_TEAM_CATEGORY = "🔒 EQUIPE";
+const VALDORIA_TEAM_CHANNELS = [
+  "chat-da-equipe", "registros-administrativos", "planejamento"
 ];
 
 async function configurarValdoria(interaction) {
@@ -1534,63 +1576,102 @@ async function configurarValdoria(interaction) {
     return interaction.editReply("❌ Preciso das permissões **Gerenciar cargos** e **Gerenciar canais**.");
   }
 
-  const created = { roles: 0, categories: 0, channels: 0 };
+  const created = { roles: 0, categories: 0, channels: 0, deleted: 0 };
+  const categoryNames = new Set([
+    VALDORIA_TEAM_CATEGORY,
+    ...VALDORIA_LAYOUT.map(section => section.name)
+  ]);
+
+  // Remove a estrutura anterior da Valdória, sem tocar nos cargos ou em canais fora dessas categorias.
+  await guild.channels.fetch();
+  const oldCategories = guild.channels.cache.filter(channel =>
+    channel.type === 4 && categoryNames.has(channel.name)
+  );
+  for (const category of oldCategories.values()) {
+    const children = guild.channels.cache.filter(channel => channel.parentId === category.id);
+    for (const child of children.values()) {
+      await child.delete("Atualização da estrutura de canais da Valdória");
+      created.deleted++;
+    }
+    await category.delete("Atualização da estrutura de canais da Valdória");
+    created.deleted++;
+  }
+
+  // Garante que os cargos necessários existam; cargos existentes são preservados.
+  await guild.roles.fetch();
   for (const name of VALDORIA_ROLES) {
     if (!guild.roles.cache.some(role => role.name === name)) {
-      await guild.roles.create({ name, reason: "Configuração inicial da Valdória" });
+      await guild.roles.create({ name, reason: "Configuração da Valdória" });
       created.roles++;
     }
   }
 
-  const teamCategoryName = "🔒 EQUIPE";
-  let teamCategory = guild.channels.cache.find(c => c.type === 4 && c.name === teamCategoryName);
-  if (!teamCategory) {
-    teamCategory = await guild.channels.create({
-      name: teamCategoryName,
-      type: 4,
-      permissionOverwrites: [
-        { id: guild.roles.everyone.id, deny: ["ViewChannel"] },
-        ...["Fundador", "Administrador", "Moderador"].map(name => {
-          const role = guild.roles.cache.find(r => r.name === name);
-          return { id: role.id, allow: ["ViewChannel", "SendMessages", "ReadMessageHistory"] };
-        })
-      ],
-      reason: "Categoria privada da equipe da Valdória"
+  const staffRoles = ["Fundador", "Administrador", "Moderador"];
+  const staffOverwrites = [
+    { id: guild.roles.everyone.id, deny: ["ViewChannel"] },
+    ...staffRoles.map(name => {
+      const role = guild.roles.cache.find(r => r.name === name);
+      return { id: role.id, allow: ["ViewChannel", "SendMessages", "ReadMessageHistory", "ManageMessages"] };
+    })
+  ];
+
+  const teamCategory = await guild.channels.create({
+    name: VALDORIA_TEAM_CATEGORY,
+    type: 4,
+    permissionOverwrites: staffOverwrites,
+    reason: "Categoria privada da equipe da Valdória"
+  });
+  created.categories++;
+  for (const name of VALDORIA_TEAM_CHANNELS) {
+    await guild.channels.create({
+      name, type: 0, parent: teamCategory.id,
+      permissionOverwrites: staffOverwrites,
+      reason: "Canais privados da equipe da Valdória"
     });
-    created.categories++;
+    created.channels++;
   }
 
-  const teamChannels = ["chat-da-equipe", "registros-administrativos", "planejamento", "denúncias-internas"];
-  for (const name of teamChannels) {
-    if (!guild.channels.cache.some(c => c.parentId === teamCategory.id && c.name === name)) {
-      await guild.channels.create({ name, type: 0, parent: teamCategory.id, reason: "Configuração inicial da Valdória" });
+  for (const section of VALDORIA_LAYOUT) {
+    const category = await guild.channels.create({
+      name: section.name, type: 4,
+      reason: "Estrutura atualizada da Valdória"
+    });
+    created.categories++;
+
+    for (const item of section.channels || []) {
+      const forum = item.type === "forum";
+      const readonly = item.type === "readonly";
+      const overwrites = readonly ? [
+        { id: guild.roles.everyone.id, allow: ["ViewChannel", "ReadMessageHistory"], deny: ["SendMessages", "CreatePublicThreads", "CreatePrivateThreads"] },
+        ...staffRoles.map(name => {
+          const role = guild.roles.cache.find(r => r.name === name);
+          return { id: role.id, allow: ["ViewChannel", "ReadMessageHistory", "SendMessages", "ManageMessages"] };
+        })
+      ] : undefined;
+
+      await guild.channels.create({
+        name: item.name,
+        type: forum ? 15 : 0,
+        parent: category.id,
+        ...(overwrites ? { permissionOverwrites: overwrites } : {}),
+        ...(forum ? { topic: "Publique um assunto por postagem e mantenha a discussão organizada." } : {}),
+        reason: "Criação de canal da estrutura atualizada da Valdória"
+      });
+      created.channels++;
+    }
+
+    for (const name of section.voice || []) {
+      await guild.channels.create({
+        name, type: 2, parent: category.id,
+        reason: "Criação de canal de voz da Valdória"
+      });
       created.channels++;
     }
   }
 
-  for (const section of VALDORIA_LAYOUT) {
-    let category = guild.channels.cache.find(c => c.type === 4 && c.name === section.name);
-    if (!category) {
-      category = await guild.channels.create({ name: section.name, type: 4, reason: "Configuração inicial da Valdória" });
-      created.categories++;
-    }
-    for (const name of section.channels || []) {
-      if (!guild.channels.cache.some(c => c.parentId === category.id && c.name === name)) {
-        await guild.channels.create({ name, type: 0, parent: category.id, reason: "Configuração inicial da Valdória" });
-        created.channels++;
-      }
-    }
-    for (const name of section.voice || []) {
-      if (!guild.channels.cache.some(c => c.parentId === category.id && c.name === name)) {
-        await guild.channels.create({ name, type: 2, parent: category.id, reason: "Configuração inicial da Valdória" });
-        created.channels++;
-      }
-    }
-  }
-
   return interaction.editReply(
-    "✅ **Configuração da Valdória concluída!**\n" +
-    `Cargos criados: **${created.roles}**\nCategorias criadas: **${created.categories}**\nCanais criados: **${created.channels}**\n\nItens que já existiam foram preservados, sem duplicação.`
+    "✅ **Estrutura da Valdória atualizada!**\n" +
+    `Canais/categorias antigos apagados: **${created.deleted}**\nCargos novos criados: **${created.roles}**\nCategorias criadas: **${created.categories}**\nCanais criados: **${created.channels}**\n\nOs cargos foram preservados. Canais fora das categorias reconhecidas não foram alterados.`
   );
 }
 
@@ -1613,7 +1694,7 @@ client.once("clientReady", async () => {
     const existing = await rest.get(route);
     const command = new SlashCommandBuilder()
       .setName("configurar_valdoria")
-      .setDescription("Cria os cargos, categorias e canais iniciais da Valdória.")
+      .setDescription("Apaga e recria os canais e categorias da Valdória.")
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
       .toJSON();
     const commands = existing.some(item => item.name === command.name)
