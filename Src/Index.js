@@ -1495,3 +1495,134 @@ start().catch((error) => {
   console.error("Erro ao iniciar o Sentinela:", error);
   process.exit(1);
 });
+
+
+// === INÍCIO: CONFIGURAÇÃO DA VALDÓRIA ===
+// Bloco adicional e isolado: não altera os comandos nem os sistemas do EB do Axel.
+const VALDORIA_GUILD_ID = "1587929598375759978";
+const VALDORIA_ROLES = [
+  "Fundador", "Administrador", "Moderador", "Auxiliar da Administração",
+  "Rei", "Vice-Rei", "Ministro da Defesa", "Ministro da Economia", "Governador",
+  "Cidadão", "Estrangeiro",
+  "Trabalhador", "Comerciante", "Minerador", "Agricultor", "Construtor", "Soldado", "Guarda",
+  "Embaixador", "Diplomata", "Jogador", "Bots"
+];
+const VALDORIA_LAYOUT = [
+  { name: "📌 INFORMAÇÕES", channels: ["boas-vindas", "regras", "anúncios", "como-jogar", "informações-do-servidor"] },
+  { name: "🌍 NAÇÕES", channels: ["registro-de-nações", "mapa-de-valdória", "territórios", "cidadania", "governantes"] },
+  { name: "⚖️ GOVERNO E JUSTIÇA", channels: ["leis-e-decretos", "tribunal", "denúncias", "prisões"] },
+  { name: "⚔️ GUERRAS E DIPLOMACIA", channels: ["declarações-de-guerra", "tratados-e-alianças", "negociações", "resultados-de-guerras"] },
+  { name: "💰 ECONOMIA", channels: ["mercado", "comércio", "empregos", "banco", "impostos"] },
+  { name: "🏛️ ADMINISTRAÇÃO", channels: ["comunicados-da-administração", "suporte", "sugestões", "relatórios"] },
+  { name: "💬 COMUNIDADE", channels: ["chat-geral", "mídia", "prints-e-construções", "conversa-minecraft"] },
+  { name: "🔊 VOZ", voice: ["Geral", "Reuniões", "Negociações", "Sala dos Governantes"] }
+];
+
+async function configurarValdoria(interaction) {
+  if (interaction.guildId !== VALDORIA_GUILD_ID) {
+    return interaction.reply({ content: "❌ Este comando só pode ser usado no servidor Valdória.", ephemeral: true });
+  }
+  if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+    return interaction.reply({ content: "❌ Apenas administradores podem configurar o servidor.", ephemeral: true });
+  }
+
+  await interaction.deferReply({ ephemeral: true });
+  const guild = interaction.guild;
+  const me = await guild.members.fetchMe();
+  if (!me.permissions.has(PermissionFlagsBits.ManageRoles) ||
+      !me.permissions.has(PermissionFlagsBits.ManageChannels)) {
+    return interaction.editReply("❌ Preciso das permissões **Gerenciar cargos** e **Gerenciar canais**.");
+  }
+
+  const created = { roles: 0, categories: 0, channels: 0 };
+  for (const name of VALDORIA_ROLES) {
+    if (!guild.roles.cache.some(role => role.name === name)) {
+      await guild.roles.create({ name, reason: "Configuração inicial da Valdória" });
+      created.roles++;
+    }
+  }
+
+  const teamCategoryName = "🔒 EQUIPE";
+  let teamCategory = guild.channels.cache.find(c => c.type === 4 && c.name === teamCategoryName);
+  if (!teamCategory) {
+    teamCategory = await guild.channels.create({
+      name: teamCategoryName,
+      type: 4,
+      permissionOverwrites: [
+        { id: guild.roles.everyone.id, deny: ["ViewChannel"] },
+        ...["Fundador", "Administrador", "Moderador"].map(name => {
+          const role = guild.roles.cache.find(r => r.name === name);
+          return { id: role.id, allow: ["ViewChannel", "SendMessages", "ReadMessageHistory"] };
+        })
+      ],
+      reason: "Categoria privada da equipe da Valdória"
+    });
+    created.categories++;
+  }
+
+  const teamChannels = ["chat-da-equipe", "registros-administrativos", "planejamento", "denúncias-internas"];
+  for (const name of teamChannels) {
+    if (!guild.channels.cache.some(c => c.parentId === teamCategory.id && c.name === name)) {
+      await guild.channels.create({ name, type: 0, parent: teamCategory.id, reason: "Configuração inicial da Valdória" });
+      created.channels++;
+    }
+  }
+
+  for (const section of VALDORIA_LAYOUT) {
+    let category = guild.channels.cache.find(c => c.type === 4 && c.name === section.name);
+    if (!category) {
+      category = await guild.channels.create({ name: section.name, type: 4, reason: "Configuração inicial da Valdória" });
+      created.categories++;
+    }
+    for (const name of section.channels || []) {
+      if (!guild.channels.cache.some(c => c.parentId === category.id && c.name === name)) {
+        await guild.channels.create({ name, type: 0, parent: category.id, reason: "Configuração inicial da Valdória" });
+        created.channels++;
+      }
+    }
+    for (const name of section.voice || []) {
+      if (!guild.channels.cache.some(c => c.parentId === category.id && c.name === name)) {
+        await guild.channels.create({ name, type: 2, parent: category.id, reason: "Configuração inicial da Valdória" });
+        created.channels++;
+      }
+    }
+  }
+
+  return interaction.editReply(
+    "✅ **Configuração da Valdória concluída!**\n" +
+    `Cargos criados: **${created.roles}**\nCategorias criadas: **${created.categories}**\nCanais criados: **${created.channels}**\n\nItens que já existiam foram preservados, sem duplicação.`
+  );
+}
+
+client.on("interactionCreate", async interaction => {
+  if (!interaction.isChatInputCommand() || interaction.commandName !== "configurar_valdoria") return;
+  try {
+    await configurarValdoria(interaction);
+  } catch (error) {
+    console.error("Erro ao configurar Valdória:", error);
+    const message = "❌ Não consegui concluir a configuração. Confira as permissões e a posição do cargo do Sentinela.";
+    if (interaction.deferred || interaction.replied) await interaction.editReply(message).catch(() => {});
+    else await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
+  }
+});
+
+client.once("clientReady", async () => {
+  try {
+    const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
+    const route = Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, VALDORIA_GUILD_ID);
+    const existing = await rest.get(route);
+    const command = new SlashCommandBuilder()
+      .setName("configurar_valdoria")
+      .setDescription("Cria os cargos, categorias e canais iniciais da Valdória.")
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+      .toJSON();
+    const commands = existing.some(item => item.name === command.name)
+      ? existing.map(item => item.name === command.name ? { ...item, ...command, id: item.id } : item)
+      : [...existing, command];
+    await rest.put(route, { body: commands });
+    console.log("Comando /configurar_valdoria registrado no servidor Valdória.");
+  } catch (error) {
+    console.error("Erro ao registrar /configurar_valdoria:", error);
+  }
+});
+// === FIM: CONFIGURAÇÃO DA VALDÓRIA ===
