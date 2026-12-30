@@ -1497,6 +1497,60 @@ start().catch((error) => {
 });
 
 
+// Mensagens iniciais dos canais da Valdória. Publica apenas uma vez por canal.
+const VALDORIA_MESSAGES_GUILD = "1587929598375759978";
+const VALDORIA_CHANNEL_MESSAGES = {
+  "boas-vindas": ["🏰 Bem-vindo(a) à **Valdória**!", "Aqui você pode construir sua história: fundar ou integrar um reino, desenvolver cidades, negociar, trabalhar e participar da política e da diplomacia.", "Leia #regras e #como-jogar antes de começar."],
+  "regras": ["⚖️ **Regras gerais da Valdória**", "1. Respeite os outros jogadores.", "2. Não use hacks, exploits ou meios externos para obter vantagens.", "3. Não destrua, roube ou invada propriedades sem justificativa válida dentro das regras.", "4. Guerras precisam de motivo válido e declaração oficial à administração. Ataques aleatórios não são permitidos.", "5. Respeite tratados, acordos e termos de rendição.", "6. A administração pode intervir para resolver conflitos e garantir o cumprimento das regras.", "7. As regras gerais valem para todos os reinos; leis nacionais não podem contrariá-las."],
+  "anúncios": ["📢 **Central de anúncios oficiais**", "Mudanças importantes, eventos, avisos da administração e comunicados gerais serão publicados aqui. Consulte este canal para acompanhar as novidades."],
+  "como-jogar": ["🧭 **Como começar na Valdória**", "1. Entre no servidor Minecraft usando os dados em #informações-do-servidor.", "2. Conheça os reinos existentes ou converse com outros jogadores para entrar em um.", "3. Cada jogador começa com 1 chunk. Expansões podem ser compradas com pontos, conforme as regras territoriais.", "4. Para construir ou colocar blocos em um reino, é necessário possuir um terreno ou ter autorização do proprietário.", "5. Você pode trabalhar, negociar, participar do governo, fazer alianças e desenvolver seu território.", "6. Use os canais de cada assunto para registrar propostas, acordos e acontecimentos."],
+  "informações-do-servidor": ["🎮 **Servidor Minecraft — Valdória**", "**Edição:** Bedrock", "**Endereço:** bedrock.valdoria.mc.mcfreehost.com", "**Porta:** 13684", "**Versão:** 1.26.71.1", "Se não conseguir entrar, confira a edição e a versão e procure a equipe em #suporte."],
+  "registro-de-nações": ["🌍 **Registro oficial de nações**", "Use uma publicação para apresentar uma nova nação. Informe: nome, rei ou governante, bandeira, capital, região pretendida e cidadãos iniciais. A administração analisará o registro e poderá solicitar ajustes."],
+  "mapa-de-valdória": ["🗺️ **Mapa de Valdória**", "Este canal reúne mapas gerais, imagens de regiões e atualizações geográficas. Não reivindique territórios apenas por uma imagem: siga o sistema oficial de terrenos."],
+  "territórios": ["📍 **Registro de territórios**", "Documente seus terrenos e expansões. Informe reino, proprietário, localização/coordenadas e quantidade de chunks. Cada jogador começa com 1 chunk; expansões seguem os pontos e preços definidos."],
+  "governantes": ["👑 **Governantes dos reinos**", "Este canal reúne os líderes e a estrutura de governo de cada nação. Informe reino, rei, vice-rei, ministros e governadores, quando existirem. Reinos recém-fundados podem começar apenas com um rei."],
+  "leis-e-decretos": ["📜 **Leis e decretos**", "Publique leis internas e decretos dos reinos. As normas nacionais devem respeitar as regras gerais da Valdória e os direitos básicos dos cidadãos. Informe reino, autoridade responsável, texto e data."],
+  "tribunal": ["⚖️ **Tribunal**", "Os julgamentos oficiais acontecem pelo Discord. O Ministro da Defesa é a autoridade judicial principal; na ausência dele, o Vice-Rei assume. Casos envolvendo o Ministro da Defesa são julgados pelo Vice-Rei. O acusado pode apresentar sua versão e evidências. Cidadãos podem acompanhar sem interromper."],
+  "denúncias": ["📨 **Registro de denúncias**", "Abra uma publicação para cada denúncia. Informe envolvidos, o que aconteceu, quando e onde, além das provas disponíveis. Evite acusações sem fundamento e não publique dados pessoais. A administração encaminhará o caso para análise."],
+  "prisões": ["🔒 **Registro de prisões**", "Registre apenas prisões e sentenças confirmadas. Informe jogador, reino, motivo, autoridade responsável, duração da pena e data prevista de liberação. Uma detenção inicial para levar alguém a julgamento não equivale a condenação."],
+  "declarações-de-guerra": ["⚔️ **Declarações oficiais de guerra**", "Guerras precisam ser comunicadas à administração antes do início. Informe reinos envolvidos, motivo, objetivos e justificativas. Motivos válidos incluem disputas territoriais, quebra de tratados, invasão, dívidas e conflitos diplomáticos graves após tentativa de negociação."],
+  "tratados-e-alianças": ["🤝 **Tratados e alianças**", "Publique acordos diplomáticos, alianças, pactos de não agressão e tratados de paz. Identifique os reinos participantes e descreva obrigações, condições e duração. As partes devem respeitar o que foi firmado."],
+  "resultados-de-guerras": ["🏆 **Resultados e termos de guerra**", "Após o fim de uma guerra, registre os reinos envolvidos, vencedor, termos acordados e mudanças territoriais. A rendição pode manter o reino derrotado como subordinado ou resultar na perda de seu território, conforme as regras."],
+  "comércio": ["💰 **Mercado e comércio entre jogadores**", "Anuncie ofertas, compras, vendas e trocas. Informe item ou serviço, quantidade, preço e condições de entrega. Os jogadores e reinos negociam entre si."],
+  "empregos": ["🛠️ **Vagas e profissões**", "Reinos podem anunciar vagas neste fórum. Informe profissão, tarefas, remuneração, prazo e requisitos. O trabalhador combina as condições com o rei ou responsável e recebe seu registro de trabalho."],
+  "banco": ["🏦 **Informações financeiras**", "Use este canal para publicar informações de serviços financeiros de um reino, como depósitos, transferências, empréstimos e dívidas, caso esse sistema esteja ativo. Registre valores e envolvidos com clareza. Não compartilhe senhas."],
+  "impostos": ["🪙 **Impostos dos reinos**", "Os governos podem informar os tributos definidos em seu reino. Indique quem paga, valor ou percentual, frequência, finalidade e possíveis exceções."],
+  "suporte": ["🛟 **Suporte da Valdória**", "Explique o problema, informe quando aconteceu e, se possível, envie uma captura de tela. Não publique senhas, tokens ou dados pessoais. A equipe responderá assim que possível."],
+  "sugestões": ["💡 **Sugestões para a Valdória**", "Proponha melhorias, explique a ideia e o problema que ela resolve. As sugestões serão avaliadas pela administração; publicar uma proposta não significa que será aprovada."],
+  "registros-administrativos": ["🗂️ **Registros administrativos — uso interno**", "Canal privado da equipe para registrar decisões, medidas aplicadas e alterações importantes. Mantenha os registros objetivos, com data, responsáveis e motivo."],
+  "planejamento": ["📝 **Planejamento da equipe — uso interno**", "Espaço privado para organizar eventos, tarefas, melhorias e decisões futuras da administração. Registre responsáveis e próximos passos."]
+};
+
+async function publishValdoriaChannelMessages() {
+  const guild = await client.guilds.fetch(VALDORIA_MESSAGES_GUILD).catch(() => null);
+  if (!guild) return console.log("Valdória não encontrada; mensagens iniciais não publicadas.");
+  await guild.channels.fetch();
+  let published = 0;
+  for (const [channelName, lines] of Object.entries(VALDORIA_CHANNEL_MESSAGES)) {
+    const channel = guild.channels.cache.find(ch => ch.name === channelName && ch.isTextBased() && ch.messages);
+    if (!channel) continue;
+    const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    if (!recent) continue;
+    if (recent.some(message => message.author.id === client.user.id && message.content.includes("VALDORIA_STARTER_MESSAGE"))) continue;
+    await channel.send({ content: "<!-- VALDORIA_STARTER_MESSAGE -->\n" + lines.join("\n\n"), allowedMentions: { parse: [] } });
+    published++;
+  }
+  console.log("Mensagens iniciais da Valdória publicadas: " + published + ".");
+}
+
+client.once("clientReady", async () => {
+  try {
+    await publishValdoriaChannelMessages();
+  } catch (error) {
+    console.error("Erro ao publicar mensagens iniciais da Valdória:", error);
+  }
+});
+
 // Remove o comando antigo da Valdória do Discord, sem afetar os comandos do EB do Axel.
 client.once("clientReady", async () => {
   try {
